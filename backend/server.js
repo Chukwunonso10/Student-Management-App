@@ -23,7 +23,7 @@ app.use(express.json())
 app.use(express.urlencoded({ extended: true }))
 
 app.use(cors({
-    origin: [ENV.FRONTEND_URL, Env.FRONTEND_URL],
+    origin: [ENV.FRONTEND_URL],
     credentials: true
 }))
 
