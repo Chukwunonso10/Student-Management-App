@@ -9,7 +9,7 @@ export type {
   TeacherItem,
 } from "./types"
 
-const API_URL = import.meta.env.VITE_API_URL || "http://localhost:5000"
+const API_URL = import.meta.env.VITE_API_URL || "https://student-management-app-ashy-two.vercel.app/"
 const TOKEN_KEY = "school_portal_token"
 
 // --- Token Helpers ---
