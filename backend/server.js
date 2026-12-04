@@ -23,7 +23,7 @@ app.use(express.json())
 app.use(express.urlencoded({ extended: true }))
 
 app.use(cors({
-    origin: [ENV.FRONTEND_URL],
+    origin: [ENV.FRONTEND_URL, "http://localhost:5173"],
     credentials: true
 }))
 
@@ -33,6 +33,11 @@ app.use("/api/users", userRoutes)
 app.use("/api/students", studentRoutes)
 app.use("/api/teachers", teacherRoutes)
 app.use("/api", academicRoutes)
+
+app.get("/", (req, res) => {
+    res.status(200).json({ message: "Student Management API is live" })
+})
+
 
 app.get("/api/health", (req, res) => {
     res.status(200).json({
