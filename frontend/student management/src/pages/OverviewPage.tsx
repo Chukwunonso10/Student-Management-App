@@ -1,0 +1,326 @@
+import { useEffect, useState } from "react"
+import { Link } from "react-router-dom"
+import { ArrowRight, Award, BookOpen, Calendar, GraduationCap, Users } from "lucide-react"
+import { getClasses, getOverview, type AuthUser, type ClassItem, type OverviewResponse } from "../api/client"
+
+const weeklyTimetable = [
+  {
+    time: "08:30",
+    slots: [
+      { name: "Mathematics", tone: "blue" },
+      { name: "English", tone: "indigo" },
+      { name: "Mathematics", tone: "blue" },
+      { name: "Physics", tone: "amber" },
+      { name: "Chemistry", tone: "emerald" },
+    ],
+  },
+  {
+    time: "10:00",
+    slots: [
+      { name: "Biology", tone: "emerald" },
+      { name: "History", tone: "rose" },
+      { name: "Computing", tone: "indigo" },
+      { name: "Mathematics", tone: "blue" },
+      { name: "English", tone: "indigo" },
+    ],
+  },
+  {
+    time: "12:00",
+    slots: [
+      { name: "Physics", tone: "amber" },
+      { name: "Chemistry", tone: "emerald" },
+      { name: "English", tone: "indigo" },
+      { name: "Geography", tone: "rose" },
+      { name: "Seminar", tone: "amber" },
+    ],
+  },
+]
+
+function getGreeting() {
+  const hour = new Date().getHours()
+  if (hour < 12) return "GOOD MORNING"
+  if (hour < 18) return "GOOD AFTERNOON"
+  return "GOOD EVENING"
+}
+
+function getKpiCards(role: string, stats: OverviewResponse["stats"]) {
+  if (role === "Student") {
+    return [
+      { label: "Active Classes", value: stats.classCount, sub: "School cohorts", tone: "teal", icon: BookOpen, to: "/academics" },
+      { label: "Subjects Offered", value: stats.subjectCount, sub: "Active curriculum", tone: "indigo", icon: Users, to: "/academics" },
+      { label: "Exams Recorded", value: stats.resultCount, sub: "Published scores", tone: "amber", icon: Award, to: "/results" },
+      { label: "Average Score", value: `${stats.avgPercentage}%`, sub: "Overall performance", tone: "emerald", icon: GraduationCap, to: "/results" },
+    ]
+  }
+
+  return [
+    { label: "Total Students", value: stats.studentCount, sub: "Enrolled learners", tone: "teal", icon: GraduationCap, to: "/students" },
+    { label: "Teaching Staff", value: stats.teacherCount, sub: "Active educators", tone: "indigo", icon: Users, to: "/academics" },
+    { label: "Classes & Subjects", value: `${stats.classCount} / ${stats.subjectCount}`, sub: "Academic structure", tone: "amber", icon: BookOpen, to: "/academics" },
+    { label: "Exam Pass Rate", value: `${stats.passRate}%`, sub: `${stats.resultCount} graded entries`, tone: "emerald", icon: Award, to: "/results" },
+  ]
+}
+
+export function OverviewPage({ user }: { user: AuthUser }) {
+  const [data, setData] = useState<OverviewResponse | null>(null)
+  const [classes, setClasses] = useState<ClassItem[]>([])
+  const [loading, setLoading] = useState(true)
+  const [error, setError] = useState("")
+
+  useEffect(() => {
+    async function loadDashboard() {
+      try {
+        const [overviewRes, classesRes] = await Promise.all([getOverview(), getClasses()])
+        setData(overviewRes)
+        setClasses(classesRes.classes)
+      } catch (err) {
+        const message = err instanceof Error ? err.message : "Failed to load overview"
+        setError(message)
+      } finally {
+        setLoading(false)
+      }
+    }
+
+    loadDashboard()
+  }, [])
+
+  if (loading) return <div className="panel">Loading dashboard metrics...</div>
+  if (error) return <div className="alert error">{error}</div>
+
+  const stats = data?.stats || {
+    studentCount: 0,
+    teacherCount: 0,
+    classCount: 0,
+    subjectCount: 0,
+    resultCount: 0,
+    avgPercentage: 0,
+    passRate: 0,
+  }
+
+  const cards = getKpiCards(user.role, stats)
+
+  // Donut chart arc calculations (circle circumference = 2 * pi * 46 ≈ 289)
+  const circumference = 289
+  const totalCommunity = stats.studentCount + stats.teacherCount + stats.classCount
+  const safeTotal = totalCommunity > 0 ? totalCommunity : 1
+
+  const studentArc = (stats.studentCount / safeTotal) * circumference
+  const teacherArc = (stats.teacherCount / safeTotal) * circumference
+  const classArc = (stats.classCount / safeTotal) * circumference
+
+  const maxStudentsInClass = Math.max(...classes.map((c) => c.studentCount), 1)
+
+  return (
+    <div className="page-stack">
+      <div className="greeting-strip">
+        <div className="greeting-left">
+          <span className="greeting-badge">{getGreeting()}</span>
+          <span>
+            Welcome back, <strong>{user.firstName} {user.lastName}</strong>
+          </span>
+        </div>
+        <div className="hero-actions">
+          {user.role !== "Student" && (
+            <Link to="/students" className="btn btn-gold sm">
+              Manage Students <ArrowRight size={14} />
+            </Link>
+          )}
+          <Link to="/results" className="btn btn-ghost-light sm">
+            {user.role === "Student" ? "My Results" : "Exam Results"}
+          </Link>
+        </div>
+      </div>
+
+      <section className="kpi-grid">
+        {cards.map((card) => {
+          const Icon = card.icon
+          return (
+            <Link key={card.label} to={card.to} className={`kpi-card kpi-link tone-${card.tone}`}>
+              <div className="kpi-top">
+                <div className="kpi-head-group">
+                  <span className="kpi-icon">
+                    <Icon size={16} />
+                  </span>
+                  <span className="kpi-label">{card.label}</span>
+                </div>
+                <ArrowRight size={14} className="kpi-arrow" />
+              </div>
+              <div className="kpi-value mono">{card.value}</div>
+              <div className="kpi-sub">{card.sub}</div>
+            </Link>
+          )
+        })}
+      </section>
+
+      <section className="analytics-grid">
+        <article className="panel">
+          <div className="panel-head">
+            <div>
+              <h2>Community Mix</h2>
+              <p>Students, teachers &amp; active classes</p>
+            </div>
+          </div>
+          <div className="donut-wrap">
+            <svg viewBox="0 0 120 120" className="donut-svg" aria-label="Community mix chart">
+              <circle cx="60" cy="60" r="46" fill="none" stroke="#eef2ff" strokeWidth="14" />
+              <circle
+                cx="60"
+                cy="60"
+                r="46"
+                fill="none"
+                stroke="#2563eb"
+                strokeWidth="14"
+                strokeDasharray={`${studentArc} ${circumference}`}
+                transform="rotate(-90 60 60)"
+              />
+              <circle
+                cx="60"
+                cy="60"
+                r="46"
+                fill="none"
+                stroke="#6366f1"
+                strokeWidth="14"
+                strokeDasharray={`${teacherArc} ${circumference}`}
+                strokeDashoffset={-studentArc}
+                transform="rotate(-90 60 60)"
+              />
+              <circle
+                cx="60"
+                cy="60"
+                r="46"
+                fill="none"
+                stroke="#f59e0b"
+                strokeWidth="14"
+                strokeDasharray={`${classArc} ${circumference}`}
+                strokeDashoffset={-(studentArc + teacherArc)}
+                transform="rotate(-90 60 60)"
+              />
+              <text x="60" y="55" textAnchor="middle" className="donut-caption">
+                TOTAL
+              </text>
+              <text x="60" y="73" textAnchor="middle" className="donut-total">
+                {totalCommunity}
+              </text>
+            </svg>
+            <div className="donut-legend">
+              <div><span className="swatch blue" /> Students <strong className="mono">{stats.studentCount}</strong></div>
+              <div><span className="swatch indigo" /> Teachers <strong className="mono">{stats.teacherCount}</strong></div>
+              <div><span className="swatch amber" /> Classes <strong className="mono">{stats.classCount}</strong></div>
+            </div>
+          </div>
+        </article>
+
+        <article className="panel">
+          <div className="panel-head">
+            <div>
+              <h2>Class Enrollment Sizes</h2>
+              <p>Students assigned per class</p>
+            </div>
+            <Link to="/academics" className="text-link">All classes →</Link>
+          </div>
+          {classes.length === 0 ? (
+            <div className="empty-state compact">
+              <BookOpen size={24} />
+              <span>Create classes in Classes &amp; Subjects to see distribution.</span>
+            </div>
+          ) : (
+            <div className="bar-list">
+              {classes.slice(0, 5).map((c) => {
+                const barWidth = Math.max((c.studentCount / maxStudentsInClass) * 100, c.studentCount > 0 ? 12 : 4)
+                return (
+                  <div key={c.id} className="bar-row">
+                    <span className="bar-name" title={c.className}>{c.className}</span>
+                    <div className="bar-track">
+                      <div className="bar-fill" style={{ width: `${barWidth}%` }} />
+                    </div>
+                    <strong className="mono bar-num">{c.studentCount}</strong>
+                  </div>
+                )
+              })}
+            </div>
+          )}
+        </article>
+      </section>
+
+      <section className="analytics-grid">
+        <article className="panel">
+          <div className="panel-head">
+            <div>
+              <h2>Weekly Schedule Snapshot</h2>
+              <p>Sample academic timetable blocks</p>
+            </div>
+            <span className="role-chip"><Calendar size={13} /> Term 1</span>
+          </div>
+          <div className="timetable">
+            <div className="tt-head">
+              <span />
+              <span>Mon</span>
+              <span>Tue</span>
+              <span>Wed</span>
+              <span>Thu</span>
+              <span>Fri</span>
+            </div>
+            {weeklyTimetable.map((row) => (
+              <div key={row.time} className="tt-row">
+                <span className="tt-time mono">{row.time}</span>
+                {row.slots.map((slot, index) => (
+                  <div key={`${row.time}-${index}`} className={`tt-slot ${slot.tone}`}>
+                    {slot.name}
+                  </div>
+                ))}
+              </div>
+            ))}
+          </div>
+        </article>
+
+        <article className="panel">
+          <div className="panel-head">
+            <div>
+              <h2>Recent Exam Results</h2>
+              <p>Latest graded assessments</p>
+            </div>
+            <Link to="/results" className="text-link">View all →</Link>
+          </div>
+
+          {!data?.recentResults?.length ? (
+            <div className="empty-state compact">
+              <Award size={26} />
+              <strong>No results recorded yet</strong>
+              <span>Scores recorded on the Exam Results page will appear here.</span>
+            </div>
+          ) : (
+            <div className="table-wrap">
+              <table className="data-table">
+                <thead>
+                  <tr>
+                    <th>Student</th>
+                    <th>Subject</th>
+                    <th>Score</th>
+                    <th>Grade</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  {data.recentResults.map((r) => (
+                    <tr key={r.id}>
+                      <td>
+                        <strong>{r.studentName}</strong>
+                        <div className="sub-cell">{r.examTitle}</div>
+                      </td>
+                      <td>{r.subjectName}</td>
+                      <td className="mono">
+                        {r.score}/{r.totalMarks}
+                      </td>
+                      <td>
+                        <span className={`grade-pill grade-${r.grade}`}>{r.grade}</span>
+                      </td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </div>
+          )}
+        </article>
+      </section>
+    </div>
+  )
+}
