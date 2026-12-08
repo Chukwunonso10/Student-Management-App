@@ -22,8 +22,13 @@ const app = express()
 app.use(express.json())
 app.use(express.urlencoded({ extended: true }))
 
+const allowedOrigins = [
+    ENV.FRONTEND_URL?.replace(/\/+$/, ""),
+    "http://localhost:5173"
+].filter(Boolean)
+
 app.use(cors({
-    origin: [ENV.FRONTEND_URL, "http://localhost:5173"],
+    origin: allowedOrigins,
     credentials: true
 }))
 
