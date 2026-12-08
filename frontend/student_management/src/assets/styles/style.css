@@ -22,6 +22,12 @@
   box-sizing: border-box;
 }
 
+html,
+body {
+  max-width: 100%;
+  overflow-x: hidden;
+}
+
 body {
   font-family: "Plus Jakarta Sans", system-ui, -apple-system, sans-serif;
   background-color: var(--bg);
@@ -59,6 +65,7 @@ body {
   flex-direction: column;
   justify-content: center;
   gap: 24px;
+  min-width: 0;
 }
 
 .auth-brand {
@@ -122,6 +129,7 @@ body {
   align-items: center;
   justify-content: center;
   padding: 24px;
+  min-width: 0;
 }
 
 .auth-card {
@@ -142,6 +150,7 @@ body {
   justify-content: space-between;
   align-items: flex-start;
   gap: 12px;
+  flex-wrap: wrap;
 }
 
 .auth-card-head h2 {
@@ -372,17 +381,19 @@ body {
   display: flex;
   align-items: center;
   gap: 12px;
+  min-width: 0;
 }
 
-.topbar-title {
-  font-weight: 700;
-  font-size: 1rem;
-  letter-spacing: -0.01em;
+.topbar-left > div {
+  min-width: 0;
 }
 
 .topbar-sub {
   font-size: 0.79rem;
   color: var(--muted);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
 }
 
 .api-pill {
@@ -486,7 +497,7 @@ body {
 /* Soft Tinted KPI Cards */
 .kpi-grid {
   display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(210px, 1fr));
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 210px), 1fr));
   gap: 16px;
 }
 
@@ -574,6 +585,7 @@ body {
   border-radius: var(--radius);
   padding: 20px;
   box-shadow: var(--shadow-sm);
+  min-width: 0;
 }
 
 .panel-head {
@@ -620,8 +632,9 @@ body {
 }
 
 .search-box {
-  flex: 1;
-  min-width: 220px;
+  flex: 1 1 200px;
+  min-width: 0;
+  width: 100%;
   display: flex;
   align-items: center;
   gap: 8px;
@@ -637,6 +650,7 @@ body {
   background: transparent;
   padding: 9px 0;
   width: 100%;
+  min-width: 0;
   outline: none;
   font-size: 0.88rem;
   color: var(--text);
@@ -649,6 +663,8 @@ body {
   background: var(--surface);
   font-size: 0.86rem;
   color: var(--text);
+  max-width: 100%;
+  min-width: 0;
 }
 
 .chip-group {
@@ -714,7 +730,7 @@ body {
 /* Cards Grid */
 .card-grid {
   display: grid;
-  grid-template-columns: repeat(auto-fill, minmax(280px, 1fr));
+  grid-template-columns: repeat(auto-fill, minmax(min(100%, 270px), 1fr));
   gap: 16px;
 }
 
@@ -727,6 +743,7 @@ body {
   display: flex;
   flex-direction: column;
   gap: 14px;
+  min-width: 0;
   transition: border-color 0.15s ease, box-shadow 0.15s ease, transform 0.15s ease;
 }
 
@@ -1241,7 +1258,7 @@ body {
 /* Dashboard Analytics & Timetable */
 .analytics-grid {
   display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(320px, 1fr));
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 320px), 1fr));
   gap: 18px;
 }
 
@@ -1348,14 +1365,17 @@ body {
   display: flex;
   flex-direction: column;
   gap: 8px;
+  overflow-x: auto;
+  padding-bottom: 4px;
 }
 
 .tt-head,
 .tt-row {
   display: grid;
-  grid-template-columns: 48px repeat(5, minmax(0, 1fr));
+  grid-template-columns: 48px repeat(5, minmax(64px, 1fr));
   gap: 6px;
   align-items: center;
+  min-width: 400px;
 }
 
 .tt-head span {
@@ -1603,7 +1623,7 @@ body {
 /* About Page */
 .milestones-grid {
   display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(200px, 1fr));
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 200px), 1fr));
   gap: 16px;
   margin-bottom: 28px;
 }
@@ -2011,7 +2031,7 @@ body {
 
 .landing-cards {
   display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(260px, 1fr));
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 250px), 1fr));
   gap: 20px;
 }
 
@@ -2024,6 +2044,7 @@ body {
   display: flex;
   flex-direction: column;
   gap: 10px;
+  min-width: 0;
 }
 
 .landing-card p {
@@ -2052,7 +2073,7 @@ body {
   max-width: 1160px;
   margin: 0 auto;
   display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(260px, 1fr));
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 250px), 1fr));
   gap: 20px;
 }
 
@@ -2115,7 +2136,34 @@ body {
     grid-template-columns: 1fr;
   }
   .auth-showcase {
-    padding: 32px 24px;
+    padding: 32px 20px;
+  }
+  .auth-panel {
+    padding: 16px;
+  }
+  .auth-card {
+    padding: 24px 20px;
+  }
+  .public-nav-strip {
+    padding: 14px 14px 0;
+  }
+  .landing-nav {
+    padding: 8px 10px 8px 14px;
+    gap: 8px;
+  }
+  .landing-hero-wrap {
+    padding: 16px 16px 44px;
+  }
+  .page-banner-hero {
+    padding: 36px 16px 44px;
+  }
+  .landing-section,
+  .landing-campuses {
+    padding: 40px 16px;
+  }
+  .topbar {
+    padding: 12px 16px;
+    gap: 10px;
   }
   .mobile-only {
     display: grid;
@@ -2138,11 +2186,40 @@ body {
     z-index: 30;
   }
   .page-content {
-    padding: 18px;
+    padding: 16px;
+  }
+  .panel {
+    padding: 16px;
   }
   .two-col,
   .three-col,
   .stepper {
     grid-template-columns: 1fr;
+  }
+}
+
+@media (max-width: 600px) {
+  .landing-nav .api-pill,
+  .topbar .api-pill,
+  .topbar-sub {
+    display: none;
+  }
+  .landing-nav-actions {
+    gap: 6px;
+  }
+  .landing-nav .btn.sm {
+    padding: 6px 10px;
+    font-size: 0.76rem;
+  }
+  .landing-brand {
+    font-size: 0.84rem;
+    gap: 8px;
+  }
+  .landing-hero-copy h1 {
+    font-size: 1.8rem;
+  }
+  .bar-row {
+    grid-template-columns: 90px 1fr 28px;
+    gap: 8px;
   }
 }
