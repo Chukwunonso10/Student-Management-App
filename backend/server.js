@@ -53,8 +53,10 @@ await seed()
 app.use(notFound)
 app.use(errorHandler)
 
-app.listen(PORT, () => {
-    console.log(`app is listening on port ${PORT}`)
-})
+if (!process.env.VERCEL) {
+    app.listen(PORT, () => {
+        console.log(`app is listening on port ${PORT}`)
+    })
+}
 
 export default app
