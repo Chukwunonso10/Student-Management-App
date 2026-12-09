@@ -47,16 +47,25 @@ function getKpiCards(role: string, stats: OverviewResponse["stats"]) {
   if (role === "Student") {
     return [
       { label: "Active Classes", value: stats.classCount, sub: "School cohorts", tone: "teal", icon: BookOpen, to: "/academics" },
-      { label: "Subjects Offered", value: stats.subjectCount, sub: "Active curriculum", tone: "indigo", icon: Users, to: "/academics" },
+      { label: "Assignments", value: stats.assignmentCount ?? 0, sub: "Posted coursework", tone: "indigo", icon: Users, to: "/assignments" },
       { label: "Exams Recorded", value: stats.resultCount, sub: "Published scores", tone: "amber", icon: Award, to: "/results" },
       { label: "Average Score", value: `${stats.avgPercentage}%`, sub: "Overall performance", tone: "emerald", icon: GraduationCap, to: "/results" },
     ]
   }
 
+  if (role === "Guardian") {
+    return [
+      { label: "Linked Wards", value: stats.studentCount, sub: "Students under care", tone: "teal", icon: GraduationCap, to: "/students" },
+      { label: "Upcoming Exams", value: stats.examCount ?? 0, sub: "School schedule", tone: "indigo", icon: Calendar, to: "/results" },
+      { label: "Notices & Events", value: (stats.announcementCount ?? 0) + (stats.eventCount ?? 0), sub: "Campus updates", tone: "amber", icon: BookOpen, to: "/campus" },
+      { label: "Ward Pass Rate", value: `${stats.passRate}%`, sub: `${stats.resultCount} graded entries`, tone: "emerald", icon: Award, to: "/results" },
+    ]
+  }
+
   return [
     { label: "Total Students", value: stats.studentCount, sub: "Enrolled learners", tone: "teal", icon: GraduationCap, to: "/students" },
-    { label: "Teaching Staff", value: stats.teacherCount, sub: "Active educators", tone: "indigo", icon: Users, to: "/academics" },
-    { label: "Classes & Subjects", value: `${stats.classCount} / ${stats.subjectCount}`, sub: "Academic structure", tone: "amber", icon: BookOpen, to: "/academics" },
+    { label: "Teaching Staff", value: stats.teacherCount, sub: `${stats.guardianCount ?? 0} guardians registered`, tone: "indigo", icon: Users, to: "/academics" },
+    { label: "Classes & Courses", value: `${stats.classCount} / ${stats.courseCount ?? stats.subjectCount}`, sub: "Academic structure", tone: "amber", icon: BookOpen, to: "/academics" },
     { label: "Exam Pass Rate", value: `${stats.passRate}%`, sub: `${stats.resultCount} graded entries`, tone: "emerald", icon: Award, to: "/results" },
   ]
 }
@@ -122,7 +131,7 @@ export function OverviewPage({ user }: { user: AuthUser }) {
         <div className="hero-actions">
           {user.role !== "Student" && (
             <Link to="/students" className="btn btn-gold sm">
-              Manage Students <ArrowRight size={14} />
+              {user.role === "Guardian" ? "View My Wards" : "Manage Students"} <ArrowRight size={14} />
             </Link>
           )}
           <Link to="/results" className="btn btn-ghost-light sm">

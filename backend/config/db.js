@@ -4,8 +4,10 @@ import { ENV } from "./env.js"
 
 export const ConnectDB = async ()=>{
     try {
-        const connectionObjeect = await mongoose.connect(ENV.MONGO_URI)
-        // console.log(connectionObjeect)
+        if (mongoose.connection.readyState === 1) {
+            return
+        }
+        await mongoose.connect(ENV.MONGO_URI)
         if (mongoose.connection.readyState === 1) {
             console.log("MONGODB Connected successfully")
         } else if (mongoose.connection.readyState === 0) {

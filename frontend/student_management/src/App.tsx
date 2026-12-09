@@ -10,8 +10,12 @@ import { ContactPage } from "./pages/ContactPage"
 import { LoginPage } from "./pages/LoginPage"
 import { OverviewPage } from "./pages/OverviewPage"
 import { StudentsPage } from "./pages/StudentsPage"
+import { GuardiansPage } from "./pages/GuardiansPage"
 import { AcademicsPage } from "./pages/AcademicsPage"
+import { AssignmentsPage } from "./pages/AssignmentsPage"
+import { AttendancePage } from "./pages/AttendancePage"
 import { ResultsPage } from "./pages/ResultsPage"
+import { CampusPage } from "./pages/CampusPage"
 import { SettingsPage } from "./pages/SettingsPage"
 
 export default function App() {
@@ -96,10 +100,23 @@ export default function App() {
       <Route path="/dashboard" element={renderPortalPage(<OverviewPage user={user!} />)} />
       <Route
         path="/students"
-        element={renderPortalPage(<StudentsPage user={user!} />, ["Admin", "Teacher"])}
+        element={renderPortalPage(<StudentsPage user={user!} />, ["Admin", "Teacher", "Guardian"])}
       />
-      <Route path="/academics" element={renderPortalPage(<AcademicsPage user={user!} />)} />
+      <Route
+        path="/guardians"
+        element={renderPortalPage(<GuardiansPage user={user!} />, ["Admin", "Teacher"])}
+      />
+      <Route
+        path="/academics"
+        element={renderPortalPage(<AcademicsPage user={user!} />, ["Admin", "Teacher", "Student"])}
+      />
+      <Route
+        path="/assignments"
+        element={renderPortalPage(<AssignmentsPage user={user!} />, ["Admin", "Teacher", "Student"])}
+      />
+      <Route path="/attendance" element={renderPortalPage(<AttendancePage user={user!} />)} />
       <Route path="/results" element={renderPortalPage(<ResultsPage user={user!} />)} />
+      <Route path="/campus" element={renderPortalPage(<CampusPage user={user!} />)} />
       <Route
         path="/settings"
         element={renderPortalPage(<SettingsPage user={user!} onUserUpdated={setUser} />, ["Admin"])}

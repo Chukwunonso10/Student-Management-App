@@ -3,6 +3,12 @@ import { Subject } from "../model/subjectModel.js"
 import { Result } from "../model/resultModel.js"
 import { Student } from "../model/studentModel.js"
 import { Teacher } from "../model/teacherModel.js"
+import { Guardian } from "../model/guardianModel.js"
+import { Course } from "../model/courseModel.js"
+import { Exam } from "../model/examModel.js"
+import { Assignment } from "../model/assignmentModel.js"
+import { Announcement } from "../model/announcementModel.js"
+import { Event } from "../model/eventModel.js"
 
 function computeGrade(score, totalMarks) {
     const pct = (score / totalMarks) * 100
@@ -179,6 +185,12 @@ export const getResults = async (req, res, next) => {
                 return res.status(200).json({ success: true, count: 0, results: [] })
             }
             filter.student = req.auth.profileId
+        } else if (req.auth.role === "Guardian") {
+            const linkedIds = req.auth.linkedStudentIds || []
+            if (linkedIds.length === 0) {
+                return res.status(200).json({ success: true, count: 0, results: [] })
+            }
+            filter.student = { $in: linkedIds }
         }
 
         if (classId && classId !== "all") filter.class = classId
@@ -303,13 +315,40 @@ export const createResult = async (req, res, next) => {
 export const getDashboardOverview = async (req, res, next) => {
     try {
         const isStudent = req.auth.role === "Student"
+        const isGuardian = req.auth.role === "Guardian"
 
-        const [studentCount, teacherCount, classCount, subjectCount, results] = await Promise.all([
-            Student.countDocuments(),
+        let resultFilter = {}
+        if (isStudent) {
+            resultFilter = req.auth.profileId ? { student: req.auth.profileId } : { _id: null }
+        } else if (isGuardian) {
+            const linkedIds = req.auth.linkedStudentIds || []
+            resultFilter = linkedIds.length > 0 ? { student: { $in: linkedIds } } : { _id: null }
+        }
+
+        const [
+            studentCount,
+            teacherCount,
+            guardianCount,
+            classCount,
+            subjectCount,
+            courseCount,
+            examCount,
+            assignmentCount,
+            announcementCount,
+            eventCount,
+            results,
+        ] = await Promise.all([
+            isGuardian ? Promise.resolve((req.auth.linkedStudentIds || []).length) : Student.countDocuments(),
             Teacher.countDocuments(),
+            Guardian.countDocuments(),
             Class.countDocuments({ isActive: true }),
             Subject.countDocuments({ isActive: true }),
-            Result.find(isStudent && req.auth.profileId ? { student: req.auth.profileId } : {})
+            Course.countDocuments({ courseStatus: "Active" }),
+            Exam.countDocuments({ isActive: true }),
+            Assignment.countDocuments({ isActive: true }),
+            Announcement.countDocuments(),
+            Event.countDocuments(),
+            Result.find(resultFilter)
                 .populate({ path: "student", populate: { path: "user", select: "firstName lastName" } })
                 .populate("subject", "name code")
                 .populate("class", "className")
@@ -317,9 +356,7 @@ export const getDashboardOverview = async (req, res, next) => {
                 .limit(5),
         ])
 
-        const allScopedResults = isStudent && req.auth.profileId
-            ? await Result.find({ student: req.auth.profileId }).select("score totalMarks grade")
-            : await Result.find().select("score totalMarks grade")
+        const allScopedResults = await Result.find(resultFilter).select("score totalMarks grade")
 
         const passCount = allScopedResults.filter((r) => r.grade !== "F").length
         const avgPct =
@@ -337,8 +374,14 @@ export const getDashboardOverview = async (req, res, next) => {
             stats: {
                 studentCount,
                 teacherCount,
+                guardianCount,
                 classCount,
                 subjectCount,
+                courseCount,
+                examCount,
+                assignmentCount,
+                announcementCount,
+                eventCount,
                 resultCount: allScopedResults.length,
                 avgPercentage: avgPct,
                 passRate,

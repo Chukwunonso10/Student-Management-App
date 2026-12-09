@@ -4,6 +4,7 @@ import Admin from "../model/AdminModel.js"
 import User from "../model/userModel.js"
 import { Student } from "../model/studentModel.js"
 import { Teacher } from "../model/teacherModel.js"
+import { Guardian } from "../model/guardianModel.js"
 
 /**
  * Verifies the Bearer JWT and attaches normalized account details to req.auth.
@@ -45,18 +46,24 @@ export const protect = async (req, res, next) => {
         }
 
         let profileId = null
+        let linkedStudentIds = []
         if (user.role === "Student") {
             const student = await Student.findOne({ user: user._id }).select("_id")
             profileId = student?._id || null
         } else if (user.role === "Teacher") {
             const teacher = await Teacher.findOne({ user: user._id }).select("_id")
             profileId = teacher?._id || null
+        } else if (user.role === "Guardian") {
+            const guardian = await Guardian.findOne({ user: user._id }).select("_id students")
+            profileId = guardian?._id || null
+            linkedStudentIds = (guardian?.students || []).map((id) => String(id))
         }
 
         req.user = user
         req.auth = {
             id: user._id,
             profileId,
+            linkedStudentIds,
             email: user.email,
             firstName: user.firstName,
             lastName: user.lastName,

@@ -3,11 +3,15 @@ import { Link, NavLink, useLocation } from "react-router-dom"
 import {
   Award,
   BookOpen,
+  CalendarCheck,
+  ClipboardList,
   GraduationCap,
   LayoutDashboard,
   LogOut,
+  Megaphone,
   Menu,
   Settings,
+  UserCheck,
   Users,
   X,
 } from "lucide-react"
@@ -23,8 +27,12 @@ interface LayoutProps {
 const pageMeta: Record<string, { title: string; subtitle: string }> = {
   "/dashboard": { title: "Overview", subtitle: "Academic snapshot and recent performance" },
   "/students": { title: "Students", subtitle: "Directory, class assignments, and enrollment status" },
-  "/academics": { title: "Classes & Subjects", subtitle: "Manage classes, subjects, and teaching staff" },
-  "/results": { title: "Exam Results", subtitle: "Examination scores, grades, and transcripts" },
+  "/guardians": { title: "Guardians", subtitle: "Parents, identification records, and linked wards" },
+  "/academics": { title: "Academics", subtitle: "Manage classes, subjects, courses, and teaching staff" },
+  "/assignments": { title: "Assignments", subtitle: "Coursework tasks, submission rules, and due dates" },
+  "/attendance": { title: "Attendance", subtitle: "Daily roll call and attendance tracking" },
+  "/results": { title: "Exams & Results", subtitle: "Examination timetables, scores, and transcripts" },
+  "/campus": { title: "Campus Noticeboard", subtitle: "School announcements and upcoming events" },
   "/settings": { title: "Profile Settings", subtitle: "Manage your administrator profile and avatar" },
 }
 
@@ -46,9 +54,13 @@ export function Layout({ user, backendStatus, onLogout, children }: LayoutProps)
 
   const navItems = [
     { to: "/dashboard", label: "Overview", icon: LayoutDashboard, roles: ["Admin", "Teacher", "Student", "Guardian"] },
-    { to: "/students", label: "Students", icon: GraduationCap, roles: ["Admin", "Teacher"] },
-    { to: "/academics", label: "Classes & Subjects", icon: BookOpen, roles: ["Admin", "Teacher", "Student"] },
-    { to: "/results", label: user.role === "Student" ? "My Results" : "Exam Results", icon: Award, roles: ["Admin", "Teacher", "Student"] },
+    { to: "/students", label: user.role === "Guardian" ? "My Wards" : "Students", icon: GraduationCap, roles: ["Admin", "Teacher", "Guardian"] },
+    { to: "/guardians", label: "Guardians", icon: UserCheck, roles: ["Admin", "Teacher"] },
+    { to: "/academics", label: "Classes & Courses", icon: BookOpen, roles: ["Admin", "Teacher", "Student"] },
+    { to: "/assignments", label: "Assignments", icon: ClipboardList, roles: ["Admin", "Teacher", "Student"] },
+    { to: "/attendance", label: "Attendance", icon: CalendarCheck, roles: ["Admin", "Teacher", "Student", "Guardian"] },
+    { to: "/results", label: user.role === "Student" ? "Exams & Results" : "Exams & Results", icon: Award, roles: ["Admin", "Teacher", "Student", "Guardian"] },
+    { to: "/campus", label: "Notices & Events", icon: Megaphone, roles: ["Admin", "Teacher", "Student", "Guardian"] },
     { to: "/settings", label: "Profile Settings", icon: Settings, roles: ["Admin"] },
   ].filter((item) => item.roles.includes(user.role))
 

@@ -155,8 +155,12 @@ export function StudentsPage({ user }: { user: AuthUser }) {
     <div className="page-stack">
       <div className="section-header">
         <div>
-          <h1>Student Directory</h1>
-          <p>Search records, filter by class or status, and assign students to classes.</p>
+          <h1>{user.role === "Guardian" ? "My Wards" : "Student Directory"}</h1>
+          <p>
+            {user.role === "Guardian"
+              ? "View enrollment details and assigned classes for your linked wards."
+              : "Search records, filter by class or status, and assign students to classes."}
+          </p>
         </div>
         {user.role === "Admin" && (
           <button type="button" className="btn btn-primary" onClick={openAddModal}>
@@ -271,15 +275,17 @@ export function StudentsPage({ user }: { user: AuthUser }) {
                   </div>
                 </div>
 
-                <div className="record-actions">
-                  <button
-                    type="button"
-                    className="btn btn-secondary sm"
-                    onClick={() => openAssignModal(student)}
-                  >
-                    Assign Class
-                  </button>
-                </div>
+                {user.role !== "Guardian" && (
+                  <div className="record-actions">
+                    <button
+                      type="button"
+                      className="btn btn-secondary sm"
+                      onClick={() => openAssignModal(student)}
+                    >
+                      Assign Class
+                    </button>
+                  </div>
+                )}
               </article>
             )
           })}
@@ -293,7 +299,7 @@ export function StudentsPage({ user }: { user: AuthUser }) {
                 <th>Email</th>
                 <th>Class</th>
                 <th>Status</th>
-                <th>Action</th>
+                {user.role !== "Guardian" && <th>Action</th>}
               </tr>
             </thead>
             <tbody>
@@ -311,15 +317,17 @@ export function StudentsPage({ user }: { user: AuthUser }) {
                       {student.isActive ? "Active" : "Inactive"}
                     </span>
                   </td>
-                  <td>
-                    <button
-                      type="button"
-                      className="btn btn-secondary sm"
-                      onClick={() => openAssignModal(student)}
-                    >
-                      Assign Class
-                    </button>
-                  </td>
+                  {user.role !== "Guardian" && (
+                    <td>
+                      <button
+                        type="button"
+                        className="btn btn-secondary sm"
+                        onClick={() => openAssignModal(student)}
+                      >
+                        Assign Class
+                      </button>
+                    </td>
+                  )}
                 </tr>
               ))}
             </tbody>
@@ -357,6 +365,7 @@ export function StudentsPage({ user }: { user: AuthUser }) {
                   <input
                     type="text"
                     required
+                    maxLength={20}
                     value={form.firstName}
                     onChange={(e) => setForm({ ...form, firstName: e.target.value })}
                   />
@@ -366,6 +375,7 @@ export function StudentsPage({ user }: { user: AuthUser }) {
                   <input
                     type="text"
                     required
+                    maxLength={20}
                     value={form.lastName}
                     onChange={(e) => setForm({ ...form, lastName: e.target.value })}
                   />

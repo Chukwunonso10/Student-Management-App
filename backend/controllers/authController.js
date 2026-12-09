@@ -5,6 +5,7 @@ import Admin from "../model/AdminModel.js"
 import User from "../model/userModel.js"
 import { Student } from "../model/studentModel.js"
 import { Teacher } from "../model/teacherModel.js"
+import { Guardian } from "../model/guardianModel.js"
 
 /**
  * Unified login for Admin, Teacher, and Student accounts.
@@ -63,12 +64,17 @@ export const unifiedLogin = async (req, res, next) => {
         }
 
         let profileId = null
+        let linkedStudentIds = []
         if (user.role === "Student") {
             const student = await Student.findOne({ user: user._id }).select("_id")
             profileId = student?._id || null
         } else if (user.role === "Teacher") {
             const teacher = await Teacher.findOne({ user: user._id }).select("_id")
             profileId = teacher?._id || null
+        } else if (user.role === "Guardian") {
+            const guardian = await Guardian.findOne({ user: user._id }).select("_id students")
+            profileId = guardian?._id || null
+            linkedStudentIds = (guardian?.students || []).map((id) => String(id))
         }
 
         const token = jwt.sign(
@@ -85,6 +91,7 @@ export const unifiedLogin = async (req, res, next) => {
             user: {
                 id: user._id,
                 profileId,
+                linkedStudentIds,
                 firstName: user.firstName,
                 lastName: user.lastName,
                 email: user.email,

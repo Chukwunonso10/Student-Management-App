@@ -1,29 +1,41 @@
 import React, { useEffect, useState } from "react"
-import { BookOpen, Layers, Plus, Users } from "lucide-react"
+import { BookMarked, BookOpen, Layers, Plus, Users } from "lucide-react"
 import {
   createClass,
+  createCourse,
   createSubject,
   createTeacher,
   getClasses,
+  getCourses,
   getSubjects,
   getTeachers,
   type AuthUser,
   type ClassItem,
+  type CourseItem,
   type SubjectItem,
   type TeacherItem,
 } from "../api/client"
 import { Modal } from "../components/Modal"
 
-type Tab = "classes" | "subjects" | "teachers"
+type Tab = "classes" | "subjects" | "courses" | "teachers"
 
 const emptyClassForm = { className: "", classCode: "", academicYear: "2026", grade: "", teacherId: "" }
 const emptySubjectForm = { name: "", code: "", classId: "", teacherId: "" }
 const emptyTeacherForm = { firstName: "", lastName: "", email: "", password: "" }
+const emptyCourseForm = {
+  courseName: "",
+  courseCode: "",
+  courseType: "Core",
+  courseStatus: "Active",
+  classIds: [] as string[],
+  teacherIds: [] as string[],
+}
 
 export function AcademicsPage({ user }: { user: AuthUser }) {
   const [tab, setTab] = useState<Tab>("classes")
   const [classes, setClasses] = useState<ClassItem[]>([])
   const [subjects, setSubjects] = useState<SubjectItem[]>([])
+  const [courses, setCourses] = useState<CourseItem[]>([])
   const [teachers, setTeachers] = useState<TeacherItem[]>([])
   const [loading, setLoading] = useState(true)
   const [error, setError] = useState("")
@@ -31,24 +43,28 @@ export function AcademicsPage({ user }: { user: AuthUser }) {
 
   const [classModal, setClassModal] = useState(false)
   const [subjectModal, setSubjectModal] = useState(false)
+  const [courseModal, setCourseModal] = useState(false)
   const [teacherModal, setTeacherModal] = useState(false)
   const [modalError, setModalError] = useState("")
   const [saving, setSaving] = useState(false)
 
   const [classForm, setClassForm] = useState(emptyClassForm)
   const [subjectForm, setSubjectForm] = useState(emptySubjectForm)
+  const [courseForm, setCourseForm] = useState(emptyCourseForm)
   const [teacherForm, setTeacherForm] = useState(emptyTeacherForm)
 
   useEffect(() => {
     async function loadAcademics() {
       try {
-        const [classesRes, subjectsRes, teachersRes] = await Promise.all([
+        const [classesRes, subjectsRes, coursesRes, teachersRes] = await Promise.all([
           getClasses(),
           getSubjects(),
+          getCourses(),
           getTeachers(),
         ])
         setClasses(classesRes.classes)
         setSubjects(subjectsRes.subjects)
+        setCourses(coursesRes.courses)
         setTeachers(teachersRes.teachers)
         setError("")
       } catch (err) {
@@ -98,6 +114,22 @@ export function AcademicsPage({ user }: { user: AuthUser }) {
     }
   }
 
+  async function handleCreateCourse(event: React.FormEvent) {
+    event.preventDefault()
+    setModalError("")
+    try {
+      setSaving(true)
+      await createCourse(courseForm)
+      setCourseModal(false)
+      setCourseForm(emptyCourseForm)
+      reloadData()
+    } catch (err) {
+      setModalError(err instanceof Error ? err.message : "Could not create course")
+    } finally {
+      setSaving(false)
+    }
+  }
+
   async function handleCreateTeacher(event: React.FormEvent) {
     event.preventDefault()
     setModalError("")
@@ -114,14 +146,22 @@ export function AcademicsPage({ user }: { user: AuthUser }) {
     }
   }
 
+  function toggleCourseClass(classId: string) {
+    if (courseForm.classIds.includes(classId)) {
+      setCourseForm({ ...courseForm, classIds: courseForm.classIds.filter((id) => id !== classId) })
+    } else {
+      setCourseForm({ ...courseForm, classIds: [...courseForm.classIds, classId] })
+    }
+  }
+
   const isAdmin = user.role === "Admin"
 
   return (
     <div className="page-stack">
       <div className="section-header">
         <div>
-          <h1>Classes, Subjects &amp; Teachers</h1>
-          <p>Organize academic structure and assign teaching responsibilities.</p>
+          <h1>Classes, Courses, Subjects &amp; Teachers</h1>
+          <p>Organize academic structure, course tracks, and teaching staff.</p>
         </div>
 
         {isAdmin && (
@@ -150,6 +190,18 @@ export function AcademicsPage({ user }: { user: AuthUser }) {
                 <Plus size={16} /> Add Subject
               </button>
             )}
+            {tab === "courses" && (
+              <button
+                type="button"
+                className="btn btn-primary"
+                onClick={() => {
+                  setModalError("")
+                  setCourseModal(true)
+                }}
+              >
+                <Plus size={16} /> Add Course
+              </button>
+            )}
             {tab === "teachers" && (
               <button
                 type="button"
@@ -172,6 +224,9 @@ export function AcademicsPage({ user }: { user: AuthUser }) {
         </button>
         <button type="button" className={`chip ${tab === "subjects" ? "active" : ""}`} onClick={() => setTab("subjects")}>
           <BookOpen size={14} /> Subjects ({subjects.length})
+        </button>
+        <button type="button" className={`chip ${tab === "courses" ? "active" : ""}`} onClick={() => setTab("courses")}>
+          <BookMarked size={14} /> Courses ({courses.length})
         </button>
         <button type="button" className={`chip ${tab === "teachers" ? "active" : ""}`} onClick={() => setTab("teachers")}>
           <Users size={14} /> Teachers ({teachers.length})
@@ -245,6 +300,46 @@ export function AcademicsPage({ user }: { user: AuthUser }) {
                 ))}
               </tbody>
             </table>
+          </div>
+        )
+      )}
+
+      {!loading && tab === "courses" && (
+        courses.length === 0 ? (
+          <div className="panel empty-state">
+            <BookMarked size={28} />
+            <strong>No courses created yet</strong>
+            <span>Add Core, Elective, or Optional curriculum courses.</span>
+          </div>
+        ) : (
+          <div className="card-grid">
+            {courses.map((course) => (
+              <article key={course.id} className="record-card">
+                <div className="record-card-top">
+                  <div>
+                    <span className="code-tag mono">{course.courseCode}</span>
+                    <h3>{course.courseName}</h3>
+                  </div>
+                  <span className={`status-pill ${course.courseStatus === "Active" ? "active" : "inactive"}`}>
+                    {course.courseStatus}
+                  </span>
+                </div>
+                <div className="record-meta">
+                  <div>
+                    <span>Type</span>
+                    <strong>{course.courseType}</strong>
+                  </div>
+                  <div>
+                    <span>Classes</span>
+                    <strong>
+                      {course.classes.length > 0
+                        ? course.classes.map((cl) => cl.classCode).join(", ")
+                        : "General"}
+                    </strong>
+                  </div>
+                </div>
+              </article>
+            ))}
           </div>
         )
       )}
@@ -411,6 +506,84 @@ export function AcademicsPage({ user }: { user: AuthUser }) {
         </form>
       </Modal>
 
+      <Modal open={courseModal} title="Create Course" onClose={() => setCourseModal(false)}>
+        <form onSubmit={handleCreateCourse} className="modal-form">
+          {modalError && <div className="alert error">{modalError}</div>}
+          <div className="two-col">
+            <label className="field">
+              <span>Course Name *</span>
+              <input
+                type="text"
+                required
+                maxLength={50}
+                placeholder="e.g., Computer Science Track"
+                value={courseForm.courseName}
+                onChange={(e) => setCourseForm({ ...courseForm, courseName: e.target.value })}
+              />
+            </label>
+            <label className="field">
+              <span>Course Code (max 10) *</span>
+              <input
+                type="text"
+                required
+                maxLength={10}
+                placeholder="e.g., CSC-101"
+                value={courseForm.courseCode}
+                onChange={(e) => setCourseForm({ ...courseForm, courseCode: e.target.value })}
+              />
+            </label>
+          </div>
+          <div className="two-col">
+            <label className="field">
+              <span>Course Type</span>
+              <select
+                value={courseForm.courseType}
+                onChange={(e) => setCourseForm({ ...courseForm, courseType: e.target.value })}
+              >
+                <option value="Core">Core</option>
+                <option value="Elective">Elective</option>
+                <option value="Optional">Optional</option>
+              </select>
+            </label>
+            <label className="field">
+              <span>Status</span>
+              <select
+                value={courseForm.courseStatus}
+                onChange={(e) => setCourseForm({ ...courseForm, courseStatus: e.target.value })}
+              >
+                <option value="Active">Active</option>
+                <option value="Inactive">Inactive</option>
+              </select>
+            </label>
+          </div>
+          {classes.length > 0 && (
+            <div className="field">
+              <span>Applicable Classes (optional)</span>
+              <div className="checkbox-list">
+                {classes.map((c) => (
+                  <label key={c.id} className="checkbox-row">
+                    <input
+                      type="checkbox"
+                      checked={courseForm.classIds.includes(c.id)}
+                      onChange={() => toggleCourseClass(c.id)}
+                    />
+                    <span>{c.className} ({c.classCode})</span>
+                  </label>
+                ))}
+              </div>
+            </div>
+          )}
+          <div className="modal-actions">
+            <button type="button" className="btn btn-secondary" onClick={() => setCourseModal(false)}>
+              Cancel
+            </button>
+            <button type="submit" className="btn btn-primary" disabled={saving}>
+              {saving ? "Saving..." : "Create Course"}
+            </button>
+          </div>
+        </form>
+      </Modal>
+
       <Modal open={teacherModal} title="Add Teacher" onClose={() => setTeacherModal(false)}>
         <form onSubmit={handleCreateTeacher} className="modal-form">
           {modalError && <div className="alert error">{modalError}</div>}
@@ -420,6 +593,7 @@ export function AcademicsPage({ user }: { user: AuthUser }) {
               <input
                 type="text"
                 required
+                maxLength={20}
                 value={teacherForm.firstName}
                 onChange={(e) => setTeacherForm({ ...teacherForm, firstName: e.target.value })}
               />
@@ -429,6 +603,7 @@ export function AcademicsPage({ user }: { user: AuthUser }) {
               <input
                 type="text"
                 required
+                maxLength={20}
                 value={teacherForm.lastName}
                 onChange={(e) => setTeacherForm({ ...teacherForm, lastName: e.target.value })}
               />

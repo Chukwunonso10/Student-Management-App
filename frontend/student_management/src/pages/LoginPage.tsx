@@ -62,7 +62,7 @@ export function LoginPage({ backendStatus, onSuccess }: LoginPageProps) {
         <h1>One workspace for students, teachers, classes &amp; academic results.</h1>
         <p className="auth-lead">
           Manage enrollments, track subject assignments, and publish examination results with
-          role-appropriate access for administrators, teachers, and students.
+          role-appropriate access for administrators, teachers, students, and guardians.
         </p>
 
         <div className="auth-features">
@@ -70,7 +70,7 @@ export function LoginPage({ backendStatus, onSuccess }: LoginPageProps) {
             <ShieldCheck size={18} />
             <div>
               <strong>Role-Based Portals</strong>
-              <span>Admin, Teacher, and Student views tailored to each user</span>
+              <span>Admin, Teacher, Student, and Guardian views tailored to each user</span>
             </div>
           </div>
           <div className="auth-feature">
@@ -91,7 +91,7 @@ export function LoginPage({ backendStatus, onSuccess }: LoginPageProps) {
           <div className="auth-card-head">
             <div>
               <h2>Sign in to Scholaris</h2>
-              <p>Use your Admin, Teacher, or Student email and password.</p>
+              <p>Use your Admin, Teacher, Student, or Guardian credentials.</p>
             </div>
             <span className={`api-pill ${backendStatus}`}>
               <span className="dot" />

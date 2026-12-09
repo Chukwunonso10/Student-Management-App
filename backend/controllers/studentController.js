@@ -33,6 +33,10 @@ export const getStudents = async (req, res, next) => {
         const { search = "", classId = "", status = "" } = req.query
         const filter = {}
 
+        if (req.auth?.role === "Guardian") {
+            filter._id = { $in: req.auth.linkedStudentIds || [] }
+        }
+
         if (classId && classId !== "all") {
             filter.class = classId
         }

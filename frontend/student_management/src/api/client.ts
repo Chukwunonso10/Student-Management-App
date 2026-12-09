@@ -1,6 +1,13 @@
 export type {
+  AnnouncementItem,
+  AssignmentItem,
+  AttendanceItem,
   AuthUser,
   ClassItem,
+  CourseItem,
+  EventItem,
+  ExamItem,
+  GuardianItem,
   OverviewResponse,
   ResultItem,
   Role,
@@ -9,7 +16,11 @@ export type {
   TeacherItem,
 } from "./types"
 
-const API_URL = (import.meta.env.VITE_API_URL || "https://student-management-backend-orpin.vercel.app").replace(/\/+$/, "")
+const DEFAULT_API_URL = import.meta.env.DEV
+  ? "http://localhost:5000"
+  : "https://student-management-backend-orpin.vercel.app"
+
+const API_URL = (import.meta.env.VITE_API_URL || DEFAULT_API_URL).replace(/\/+$/, "")
 const TOKEN_KEY = "school_portal_token"
 
 // --- Token Helpers ---
@@ -108,6 +119,28 @@ export function assignStudentClass(studentId: string, classId: string) {
   return sendRequest(`/api/students/${studentId}/assign-class`, "PUT", { classId })
 }
 
+export function getGuardians(search = "") {
+  const query = search ? `?search=${encodeURIComponent(search)}` : ""
+  return sendRequest(`/api/guardians${query}`)
+}
+
+export function createGuardian(guardianData: {
+  firstName: string
+  lastName: string
+  email: string
+  password: string
+  gender?: string
+  phoneNumber?: string
+  idType?: string
+  studentIds?: string[]
+}) {
+  return sendRequest("/api/guardians", "POST", guardianData)
+}
+
+export function linkGuardianStudents(guardianId: string, studentIds: string[]) {
+  return sendRequest(`/api/guardians/${guardianId}/link-students`, "PUT", { studentIds })
+}
+
 export function getTeachers(search = "") {
   const query = search ? `?search=${encodeURIComponent(search)}` : ""
   return sendRequest(`/api/teachers${query}`)
@@ -150,6 +183,143 @@ export function createSubject(subjectData: {
   return sendRequest("/api/subjects", "POST", subjectData)
 }
 
+export function getCourses(filters?: { status?: string; type?: string; search?: string }) {
+  const params = new URLSearchParams()
+  if (filters?.status) params.set("status", filters.status)
+  if (filters?.type) params.set("type", filters.type)
+  if (filters?.search) params.set("search", filters.search)
+
+  const query = params.toString() ? `?${params.toString()}` : ""
+  return sendRequest(`/api/courses${query}`)
+}
+
+export function createCourse(courseData: {
+  courseName: string
+  courseCode: string
+  courseType: string
+  courseStatus?: string
+  classIds?: string[]
+  subjectIds?: string[]
+  teacherIds?: string[]
+}) {
+  return sendRequest("/api/courses", "POST", courseData)
+}
+
+export function getExams(filters?: { classId?: string; status?: string; search?: string }) {
+  const params = new URLSearchParams()
+  if (filters?.classId) params.set("classId", filters.classId)
+  if (filters?.status) params.set("status", filters.status)
+  if (filters?.search) params.set("search", filters.search)
+
+  const query = params.toString() ? `?${params.toString()}` : ""
+  return sendRequest(`/api/exams${query}`)
+}
+
+export function createExam(examData: {
+  title: string
+  subject: string
+  examType: string
+  classId: string
+  teacherId?: string
+  examDate: string
+  startTime: string
+  endTime: string
+  duration: number
+  totalMark: number
+  passMark: number
+  instruction?: string
+}) {
+  return sendRequest("/api/exams", "POST", examData)
+}
+
+export function updateExamStatus(examId: string, status: string) {
+  return sendRequest(`/api/exams/${examId}/status`, "PUT", { status })
+}
+
+export function getAssignments(filters?: { classId?: string; type?: string; search?: string }) {
+  const params = new URLSearchParams()
+  if (filters?.classId) params.set("classId", filters.classId)
+  if (filters?.type) params.set("type", filters.type)
+  if (filters?.search) params.set("search", filters.search)
+
+  const query = params.toString() ? `?${params.toString()}` : ""
+  return sendRequest(`/api/assignments${query}`)
+}
+
+export function createAssignment(assignmentData: {
+  title: string
+  type: string
+  score: number
+  submissionType: string
+  allowedFileType: string
+  classId?: string
+  subjectId?: string
+  dueDate?: string
+  instructions?: string
+}) {
+  return sendRequest("/api/assignments", "POST", assignmentData)
+}
+
+export function getAttendance(filters?: { classId?: string; date?: string; status?: string }) {
+  const params = new URLSearchParams()
+  if (filters?.classId) params.set("classId", filters.classId)
+  if (filters?.date) params.set("date", filters.date)
+  if (filters?.status) params.set("status", filters.status)
+
+  const query = params.toString() ? `?${params.toString()}` : ""
+  return sendRequest(`/api/attendance${query}`)
+}
+
+export function markAttendance(payload: {
+  classId: string
+  date: string
+  records: { studentId: string; status: string; note?: string }[]
+}) {
+  return sendRequest("/api/attendance", "POST", payload)
+}
+
+export function getAnnouncements(filters?: { category?: string; targetAudience?: string; search?: string }) {
+  const params = new URLSearchParams()
+  if (filters?.category) params.set("category", filters.category)
+  if (filters?.targetAudience) params.set("targetAudience", filters.targetAudience)
+  if (filters?.search) params.set("search", filters.search)
+
+  const query = params.toString() ? `?${params.toString()}` : ""
+  return sendRequest(`/api/announcements${query}`)
+}
+
+export function createAnnouncement(data: {
+  title: string
+  description: string
+  category: string
+  targetAudience: string
+  expiresAt?: string
+}) {
+  return sendRequest("/api/announcements", "POST", data)
+}
+
+export function deleteAnnouncement(id: string) {
+  return sendRequest(`/api/announcements/${id}`, "DELETE")
+}
+
+export function getEvents(search = "") {
+  const query = search ? `?search=${encodeURIComponent(search)}` : ""
+  return sendRequest(`/api/events${query}`)
+}
+
+export function createEvent(data: {
+  title: string
+  description?: string
+  startDate: string
+  endDate: string
+  startTime: string
+  endTime: string
+  location?: string
+  classIds?: string[]
+}) {
+  return sendRequest("/api/events", "POST", data)
+}
+
 export function getResults(filters?: { classId?: string; subjectId?: string; search?: string }) {
   const params = new URLSearchParams()
   if (filters?.classId) params.set("classId", filters.classId)
@@ -171,23 +341,4 @@ export function createResult(resultData: {
   remarks?: string
 }) {
   return sendRequest("/api/results", "POST", resultData)
-}
-
-export const api = {
-  getHealth,
-  login,
-  getMe,
-  updateAdminProfile,
-  getOverview,
-  getStudents,
-  createStudent,
-  assignStudentClass,
-  getTeachers,
-  createTeacher,
-  getClasses,
-  createClass,
-  getSubjects,
-  createSubject,
-  getResults,
-  createResult,
 }
