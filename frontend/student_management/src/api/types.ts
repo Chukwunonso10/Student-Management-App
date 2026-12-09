@@ -3,6 +3,7 @@ export type Role = "Admin" | "Teacher" | "Student" | "Guardian"
 export interface AuthUser {
   id: string
   profileId?: string | null
+  classId?: string | null
   linkedStudentIds?: string[]
   firstName: string
   lastName: string

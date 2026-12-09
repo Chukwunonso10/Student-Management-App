@@ -243,19 +243,21 @@ export function ResultsPage({ user }: { user: AuthUser }) {
             placeholder="Search by student, subject, or exam title..."
           />
         </div>
-        <select
-          className="filter-select"
-          value={classFilter}
-          onChange={(e) => setClassFilter(e.target.value)}
-          aria-label="Filter by class"
-        >
-          <option value="all">All Classes</option>
-          {classes.map((c) => (
-            <option key={c.id} value={c.id}>
-              {c.className}
-            </option>
-          ))}
-        </select>
+        {user.role !== "Student" && (
+          <select
+            className="filter-select"
+            value={classFilter}
+            onChange={(e) => setClassFilter(e.target.value)}
+            aria-label="Filter by class"
+          >
+            <option value="all">All Classes</option>
+            {classes.map((c) => (
+              <option key={c.id} value={c.id}>
+                {c.className}
+              </option>
+            ))}
+          </select>
+        )}
         {tab === "results" && (
           <select
             className="filter-select"

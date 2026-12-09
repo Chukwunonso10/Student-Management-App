@@ -56,7 +56,7 @@ export function Layout({ user, backendStatus, onLogout, children }: LayoutProps)
     { to: "/dashboard", label: "Overview", icon: LayoutDashboard, roles: ["Admin", "Teacher", "Student", "Guardian"] },
     { to: "/students", label: user.role === "Guardian" ? "My Wards" : "Students", icon: GraduationCap, roles: ["Admin", "Teacher", "Guardian"] },
     { to: "/guardians", label: "Guardians", icon: UserCheck, roles: ["Admin", "Teacher"] },
-    { to: "/academics", label: "Classes & Courses", icon: BookOpen, roles: ["Admin", "Teacher", "Student"] },
+    { to: "/academics", label: user.role === "Student" ? "My Class" : "Classes & Courses", icon: BookOpen, roles: ["Admin", "Teacher", "Student"] },
     { to: "/assignments", label: "Assignments", icon: ClipboardList, roles: ["Admin", "Teacher", "Student"] },
     { to: "/attendance", label: "Attendance", icon: CalendarCheck, roles: ["Admin", "Teacher", "Student", "Guardian"] },
     { to: "/results", label: user.role === "Student" ? "Exams & Results" : "Exams & Results", icon: Award, roles: ["Admin", "Teacher", "Student", "Guardian"] },

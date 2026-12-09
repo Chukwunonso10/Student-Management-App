@@ -1,6 +1,7 @@
 import bcrypt from "bcryptjs"
 import User from "../model/userModel.js"
 import { Teacher } from "../model/teacherModel.js"
+import { Subject } from "../model/subjectModel.js"
 
 const serializeTeacher = (teacher) => ({
     id: teacher._id,
@@ -22,7 +23,18 @@ const serializeTeacher = (teacher) => ({
 export const getTeachers = async (req, res, next) => {
     try {
         const { search = "" } = req.query
-        const teachers = await Teacher.find()
+        const filter = {}
+
+        if (req.auth?.role === "Student") {
+            if (!req.auth.classId) {
+                return res.status(200).json({ success: true, count: 0, teachers: [] })
+            }
+            const subjects = await Subject.find({ class: req.auth.classId, teacher: { $ne: null } }).select("teacher")
+            const subjectTeacherIds = subjects.map((s) => s.teacher)
+            filter.$or = [{ classes: req.auth.classId }, { _id: { $in: subjectTeacherIds } }]
+        }
+
+        const teachers = await Teacher.find(filter)
             .populate("user", "firstName lastName email isActive isDeleted")
             .populate("classes", "className classCode")
             .sort({ createdAt: -1 })

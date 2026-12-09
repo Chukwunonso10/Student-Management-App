@@ -29,6 +29,13 @@ export const getCourses = async (req, res, next) => {
         const { status = "", type = "", search = "" } = req.query
         const filter = {}
 
+        if (req.auth?.role === "Student") {
+            if (!req.auth.classId) {
+                return res.status(200).json({ success: true, count: 0, courses: [] })
+            }
+            filter.courseClass = req.auth.classId
+        }
+
         if (status && status !== "all") filter.courseStatus = status
         if (type && type !== "all") filter.courseType = type
 

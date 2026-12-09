@@ -64,10 +64,12 @@ export const unifiedLogin = async (req, res, next) => {
         }
 
         let profileId = null
+        let classId = null
         let linkedStudentIds = []
         if (user.role === "Student") {
-            const student = await Student.findOne({ user: user._id }).select("_id")
+            const student = await Student.findOne({ user: user._id }).select("_id class")
             profileId = student?._id || null
+            classId = student?.class || null
         } else if (user.role === "Teacher") {
             const teacher = await Teacher.findOne({ user: user._id }).select("_id")
             profileId = teacher?._id || null
@@ -91,6 +93,7 @@ export const unifiedLogin = async (req, res, next) => {
             user: {
                 id: user._id,
                 profileId,
+                classId,
                 linkedStudentIds,
                 firstName: user.firstName,
                 lastName: user.lastName,

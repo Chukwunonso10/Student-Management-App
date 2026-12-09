@@ -25,7 +25,20 @@ export const getExams = async (req, res, next) => {
         const { classId = "", status = "", search = "" } = req.query
         const filter = { isActive: true }
 
-        if (classId && classId !== "all") filter.class = classId
+        if (req.auth?.role === "Student") {
+            if (!req.auth.classId) {
+                return res.status(200).json({ success: true, count: 0, exams: [] })
+            }
+            filter.class = req.auth.classId
+        } else if (req.auth?.role === "Guardian") {
+            const wardClassIds = req.auth.wardClassIds || []
+            if (wardClassIds.length === 0) {
+                return res.status(200).json({ success: true, count: 0, exams: [] })
+            }
+            filter.class = { $in: wardClassIds }
+        } else if (classId && classId !== "all") {
+            filter.class = classId
+        }
         if (status && status !== "all") filter.status = status
 
         const exams = await Exam.find(filter)

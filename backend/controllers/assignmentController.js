@@ -20,7 +20,14 @@ export const getAssignments = async (req, res, next) => {
         const { classId = "", type = "", search = "" } = req.query
         const filter = { isActive: true }
 
-        if (classId && classId !== "all") filter.class = classId
+        if (req.auth?.role === "Student") {
+            if (!req.auth.classId) {
+                return res.status(200).json({ success: true, count: 0, assignments: [] })
+            }
+            filter.class = req.auth.classId
+        } else if (classId && classId !== "all") {
+            filter.class = classId
+        }
         if (type && type !== "all") filter.type = type
 
         const assignments = await Assignment.find(filter)

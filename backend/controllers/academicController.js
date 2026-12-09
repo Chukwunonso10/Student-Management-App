@@ -21,7 +21,22 @@ function computeGrade(score, totalMarks) {
 
 export const getClasses = async (req, res, next) => {
     try {
-        const classes = await Class.find({ isActive: true })
+        const filter = { isActive: true }
+
+        if (req.auth?.role === "Student") {
+            if (!req.auth.classId) {
+                return res.status(200).json({ success: true, count: 0, classes: [] })
+            }
+            filter._id = req.auth.classId
+        } else if (req.auth?.role === "Guardian") {
+            const wardClassIds = req.auth.wardClassIds || []
+            if (wardClassIds.length === 0) {
+                return res.status(200).json({ success: true, count: 0, classes: [] })
+            }
+            filter._id = { $in: wardClassIds }
+        }
+
+        const classes = await Class.find(filter)
             .populate({ path: "teachers", populate: { path: "user", select: "firstName lastName email" } })
             .sort({ createdAt: -1 })
 
@@ -99,7 +114,21 @@ export const getSubjects = async (req, res, next) => {
     try {
         const { classId = "" } = req.query
         const filter = { isActive: true }
-        if (classId && classId !== "all") filter.class = classId
+
+        if (req.auth?.role === "Student") {
+            if (!req.auth.classId) {
+                return res.status(200).json({ success: true, count: 0, subjects: [] })
+            }
+            filter.class = req.auth.classId
+        } else if (req.auth?.role === "Guardian") {
+            const wardClassIds = req.auth.wardClassIds || []
+            if (wardClassIds.length === 0) {
+                return res.status(200).json({ success: true, count: 0, subjects: [] })
+            }
+            filter.class = { $in: wardClassIds }
+        } else if (classId && classId !== "all") {
+            filter.class = classId
+        }
 
         const subjects = await Subject.find(filter)
             .populate("class", "className classCode")
@@ -318,11 +347,29 @@ export const getDashboardOverview = async (req, res, next) => {
         const isGuardian = req.auth.role === "Guardian"
 
         let resultFilter = {}
+        let classFilter = { isActive: true }
+        let subjectFilter = { isActive: true }
+        let courseFilter = { courseStatus: "Active" }
+        let examFilter = { isActive: true }
+        let assignmentFilter = { isActive: true }
+
         if (isStudent) {
             resultFilter = req.auth.profileId ? { student: req.auth.profileId } : { _id: null }
+            const scopedClass = req.auth.classId || null
+            classFilter = scopedClass ? { isActive: true, _id: scopedClass } : { _id: null }
+            subjectFilter = scopedClass ? { isActive: true, class: scopedClass } : { _id: null }
+            courseFilter = scopedClass ? { courseStatus: "Active", courseClass: scopedClass } : { _id: null }
+            examFilter = scopedClass ? { isActive: true, class: scopedClass } : { _id: null }
+            assignmentFilter = scopedClass ? { isActive: true, class: scopedClass } : { _id: null }
         } else if (isGuardian) {
             const linkedIds = req.auth.linkedStudentIds || []
+            const wardClassIds = req.auth.wardClassIds || []
             resultFilter = linkedIds.length > 0 ? { student: { $in: linkedIds } } : { _id: null }
+            classFilter = wardClassIds.length > 0 ? { isActive: true, _id: { $in: wardClassIds } } : { _id: null }
+            subjectFilter = wardClassIds.length > 0 ? { isActive: true, class: { $in: wardClassIds } } : { _id: null }
+            courseFilter = wardClassIds.length > 0 ? { courseStatus: "Active", courseClass: { $in: wardClassIds } } : { _id: null }
+            examFilter = wardClassIds.length > 0 ? { isActive: true, class: { $in: wardClassIds } } : { _id: null }
+            assignmentFilter = wardClassIds.length > 0 ? { isActive: true, class: { $in: wardClassIds } } : { _id: null }
         }
 
         const [
@@ -338,14 +385,18 @@ export const getDashboardOverview = async (req, res, next) => {
             eventCount,
             results,
         ] = await Promise.all([
-            isGuardian ? Promise.resolve((req.auth.linkedStudentIds || []).length) : Student.countDocuments(),
+            isStudent
+                ? Promise.resolve(1)
+                : isGuardian
+                  ? Promise.resolve((req.auth.linkedStudentIds || []).length)
+                  : Student.countDocuments(),
             Teacher.countDocuments(),
             Guardian.countDocuments(),
-            Class.countDocuments({ isActive: true }),
-            Subject.countDocuments({ isActive: true }),
-            Course.countDocuments({ courseStatus: "Active" }),
-            Exam.countDocuments({ isActive: true }),
-            Assignment.countDocuments({ isActive: true }),
+            Class.countDocuments(classFilter),
+            Subject.countDocuments(subjectFilter),
+            Course.countDocuments(courseFilter),
+            Exam.countDocuments(examFilter),
+            Assignment.countDocuments(assignmentFilter),
             Announcement.countDocuments(),
             Event.countDocuments(),
             Result.find(resultFilter)

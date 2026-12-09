@@ -46,8 +46,8 @@ function getGreeting() {
 function getKpiCards(role: string, stats: OverviewResponse["stats"]) {
   if (role === "Student") {
     return [
-      { label: "Active Classes", value: stats.classCount, sub: "School cohorts", tone: "teal", icon: BookOpen, to: "/academics" },
-      { label: "Assignments", value: stats.assignmentCount ?? 0, sub: "Posted coursework", tone: "indigo", icon: Users, to: "/assignments" },
+      { label: "My Class", value: stats.classCount, sub: stats.classCount ? "Assigned cohort" : "Not assigned yet", tone: "teal", icon: BookOpen, to: "/academics" },
+      { label: "Assignments", value: stats.assignmentCount ?? 0, sub: "Class coursework", tone: "indigo", icon: Users, to: "/assignments" },
       { label: "Exams Recorded", value: stats.resultCount, sub: "Published scores", tone: "amber", icon: Award, to: "/results" },
       { label: "Average Score", value: `${stats.avgPercentage}%`, sub: "Overall performance", tone: "emerald", icon: GraduationCap, to: "/results" },
     ]
@@ -161,95 +161,144 @@ export function OverviewPage({ user }: { user: AuthUser }) {
         })}
       </section>
 
-      <section className="analytics-grid">
-        <article className="panel">
-          <div className="panel-head">
-            <div>
-              <h2>Community Mix</h2>
-              <p>Students, teachers &amp; active classes</p>
+      {(user.role === "Admin" || user.role === "Teacher") ? (
+        <section className="analytics-grid">
+          <article className="panel">
+            <div className="panel-head">
+              <div>
+                <h2>Community Mix</h2>
+                <p>Students, teachers &amp; active classes</p>
+              </div>
             </div>
-          </div>
-          <div className="donut-wrap">
-            <svg viewBox="0 0 120 120" className="donut-svg" aria-label="Community mix chart">
-              <circle cx="60" cy="60" r="46" fill="none" stroke="#eef2ff" strokeWidth="14" />
-              <circle
-                cx="60"
-                cy="60"
-                r="46"
-                fill="none"
-                stroke="#2563eb"
-                strokeWidth="14"
-                strokeDasharray={`${studentArc} ${circumference}`}
-                transform="rotate(-90 60 60)"
-              />
-              <circle
-                cx="60"
-                cy="60"
-                r="46"
-                fill="none"
-                stroke="#6366f1"
-                strokeWidth="14"
-                strokeDasharray={`${teacherArc} ${circumference}`}
-                strokeDashoffset={-studentArc}
-                transform="rotate(-90 60 60)"
-              />
-              <circle
-                cx="60"
-                cy="60"
-                r="46"
-                fill="none"
-                stroke="#f59e0b"
-                strokeWidth="14"
-                strokeDasharray={`${classArc} ${circumference}`}
-                strokeDashoffset={-(studentArc + teacherArc)}
-                transform="rotate(-90 60 60)"
-              />
-              <text x="60" y="55" textAnchor="middle" className="donut-caption">
-                TOTAL
-              </text>
-              <text x="60" y="73" textAnchor="middle" className="donut-total">
-                {totalCommunity}
-              </text>
-            </svg>
-            <div className="donut-legend">
-              <div><span className="swatch blue" /> Students <strong className="mono">{stats.studentCount}</strong></div>
-              <div><span className="swatch indigo" /> Teachers <strong className="mono">{stats.teacherCount}</strong></div>
-              <div><span className="swatch amber" /> Classes <strong className="mono">{stats.classCount}</strong></div>
+            <div className="donut-wrap">
+              <svg viewBox="0 0 120 120" className="donut-svg" aria-label="Community mix chart">
+                <circle cx="60" cy="60" r="46" fill="none" stroke="#eef2ff" strokeWidth="14" />
+                <circle
+                  cx="60"
+                  cy="60"
+                  r="46"
+                  fill="none"
+                  stroke="#2563eb"
+                  strokeWidth="14"
+                  strokeDasharray={`${studentArc} ${circumference}`}
+                  transform="rotate(-90 60 60)"
+                />
+                <circle
+                  cx="60"
+                  cy="60"
+                  r="46"
+                  fill="none"
+                  stroke="#6366f1"
+                  strokeWidth="14"
+                  strokeDasharray={`${teacherArc} ${circumference}`}
+                  strokeDashoffset={-studentArc}
+                  transform="rotate(-90 60 60)"
+                />
+                <circle
+                  cx="60"
+                  cy="60"
+                  r="46"
+                  fill="none"
+                  stroke="#f59e0b"
+                  strokeWidth="14"
+                  strokeDasharray={`${classArc} ${circumference}`}
+                  strokeDashoffset={-(studentArc + teacherArc)}
+                  transform="rotate(-90 60 60)"
+                />
+                <text x="60" y="55" textAnchor="middle" className="donut-caption">
+                  TOTAL
+                </text>
+                <text x="60" y="73" textAnchor="middle" className="donut-total">
+                  {totalCommunity}
+                </text>
+              </svg>
+              <div className="donut-legend">
+                <div><span className="swatch blue" /> Students <strong className="mono">{stats.studentCount}</strong></div>
+                <div><span className="swatch indigo" /> Teachers <strong className="mono">{stats.teacherCount}</strong></div>
+                <div><span className="swatch amber" /> Classes <strong className="mono">{stats.classCount}</strong></div>
+              </div>
             </div>
-          </div>
-        </article>
+          </article>
 
-        <article className="panel">
+          <article className="panel">
+            <div className="panel-head">
+              <div>
+                <h2>Class Enrollment Sizes</h2>
+                <p>Students assigned per class</p>
+              </div>
+              <Link to="/academics" className="text-link">All classes →</Link>
+            </div>
+            {classes.length === 0 ? (
+              <div className="empty-state compact">
+                <BookOpen size={24} />
+                <span>Create classes in Classes &amp; Courses to see distribution.</span>
+              </div>
+            ) : (
+              <div className="bar-list">
+                {classes.slice(0, 5).map((c) => {
+                  const barWidth = Math.max((c.studentCount / maxStudentsInClass) * 100, c.studentCount > 0 ? 12 : 4)
+                  return (
+                    <div key={c.id} className="bar-row">
+                      <span className="bar-name" title={c.className}>{c.className}</span>
+                      <div className="bar-track">
+                        <div className="bar-fill" style={{ width: `${barWidth}%` }} />
+                      </div>
+                      <strong className="mono bar-num">{c.studentCount}</strong>
+                    </div>
+                  )
+                })}
+              </div>
+            )}
+          </article>
+        </section>
+      ) : (
+        <section className="panel">
           <div className="panel-head">
             <div>
-              <h2>Class Enrollment Sizes</h2>
-              <p>Students assigned per class</p>
+              <h2>{user.role === "Student" ? "My Assigned Class" : "Ward Class Overview"}</h2>
+              <p>
+                {user.role === "Student"
+                  ? "Only the class you belong to is shown here."
+                  : "Classes your linked wards are currently enrolled in."}
+              </p>
             </div>
-            <Link to="/academics" className="text-link">All classes →</Link>
+            {user.role === "Student" && (
+              <Link to="/academics" className="text-link">View subjects &amp; teachers →</Link>
+            )}
           </div>
           {classes.length === 0 ? (
             <div className="empty-state compact">
               <BookOpen size={24} />
-              <span>Create classes in Classes &amp; Subjects to see distribution.</span>
+              <strong>Not assigned to a class yet</strong>
+              <span>Ask an administrator to assign your class to unlock subjects and assignments.</span>
             </div>
           ) : (
-            <div className="bar-list">
-              {classes.slice(0, 5).map((c) => {
-                const barWidth = Math.max((c.studentCount / maxStudentsInClass) * 100, c.studentCount > 0 ? 12 : 4)
-                return (
-                  <div key={c.id} className="bar-row">
-                    <span className="bar-name" title={c.className}>{c.className}</span>
-                    <div className="bar-track">
-                      <div className="bar-fill" style={{ width: `${barWidth}%` }} />
+            <div className="card-grid">
+              {classes.map((c) => (
+                <article key={c.id} className="record-card">
+                  <div className="record-card-top">
+                    <div>
+                      <span className="code-tag mono">{c.classCode}</span>
+                      <h3>{c.className}</h3>
                     </div>
-                    <strong className="mono bar-num">{c.studentCount}</strong>
+                    <span className="status-pill active">{c.academicYear}</span>
                   </div>
-                )
-              })}
+                  <div className="record-meta">
+                    <div>
+                      <span>Lead Teacher</span>
+                      <strong>{c.teachers[0]?.name || "Assigned Teacher"}</strong>
+                    </div>
+                    <div>
+                      <span>Subjects</span>
+                      <strong className="mono">{stats.subjectCount}</strong>
+                    </div>
+                  </div>
+                </article>
+              ))}
             </div>
           )}
-        </article>
-      </section>
+        </section>
+      )}
 
       <section className="analytics-grid">
         <article className="panel">

@@ -35,7 +35,16 @@ export const getAnnouncements = async (req, res, next) => {
         const filter = {}
 
         if (category && category !== "all") filter.category = category
-        if (targetAudience && targetAudience !== "all") filter.targetAudience = targetAudience
+
+        if (req.auth?.role === "Student") {
+            filter.targetAudience = { $in: ["all", "students"] }
+        } else if (req.auth?.role === "Teacher") {
+            filter.targetAudience = { $in: ["all", "teachers"] }
+        } else if (req.auth?.role === "Guardian") {
+            filter.targetAudience = { $in: ["all", "parents"] }
+        } else if (targetAudience && targetAudience !== "all") {
+            filter.targetAudience = targetAudience
+        }
 
         const items = await Announcement.find(filter).sort({ createdAt: -1 })
 
@@ -103,7 +112,22 @@ export const deleteAnnouncement = async (req, res, next) => {
 export const getEvents = async (req, res, next) => {
     try {
         const { search = "" } = req.query
-        const events = await Event.find()
+        const filter = {}
+
+        if (req.auth?.role === "Student") {
+            filter.$or = [
+                { classes: { $size: 0 } },
+                ...(req.auth.classId ? [{ classes: req.auth.classId }] : []),
+            ]
+        } else if (req.auth?.role === "Guardian") {
+            const wardClassIds = req.auth.wardClassIds || []
+            filter.$or = [
+                { classes: { $size: 0 } },
+                ...(wardClassIds.length > 0 ? [{ classes: { $in: wardClassIds } }] : []),
+            ]
+        }
+
+        const events = await Event.find(filter)
             .populate("classes", "className classCode")
             .sort({ startDate: 1, createdAt: -1 })
 

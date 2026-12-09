@@ -129,18 +129,20 @@ export function AssignmentsPage({ user }: { user: AuthUser }) {
             placeholder="Search assignments by title or subject..."
           />
         </div>
-        <select
-          className="filter-select"
-          value={classFilter}
-          onChange={(e) => setClassFilter(e.target.value)}
-        >
-          <option value="all">All Classes</option>
-          {classes.map((c) => (
-            <option key={c.id} value={c.id}>
-              {c.className}
-            </option>
-          ))}
-        </select>
+        {user.role !== "Student" && (
+          <select
+            className="filter-select"
+            value={classFilter}
+            onChange={(e) => setClassFilter(e.target.value)}
+          >
+            <option value="all">All Classes</option>
+            {classes.map((c) => (
+              <option key={c.id} value={c.id}>
+                {c.className}
+              </option>
+            ))}
+          </select>
+        )}
         <select
           className="filter-select"
           value={typeFilter}

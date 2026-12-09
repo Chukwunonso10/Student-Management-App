@@ -46,10 +46,13 @@ export const protect = async (req, res, next) => {
         }
 
         let profileId = null
+        let classId = null
         let linkedStudentIds = []
+        let wardClassIds = []
         if (user.role === "Student") {
-            const student = await Student.findOne({ user: user._id }).select("_id")
+            const student = await Student.findOne({ user: user._id }).select("_id class")
             profileId = student?._id || null
+            classId = student?.class || null
         } else if (user.role === "Teacher") {
             const teacher = await Teacher.findOne({ user: user._id }).select("_id")
             profileId = teacher?._id || null
@@ -57,13 +60,19 @@ export const protect = async (req, res, next) => {
             const guardian = await Guardian.findOne({ user: user._id }).select("_id students")
             profileId = guardian?._id || null
             linkedStudentIds = (guardian?.students || []).map((id) => String(id))
+            if (linkedStudentIds.length > 0) {
+                const wards = await Student.find({ _id: { $in: linkedStudentIds }, class: { $ne: null } }).select("class")
+                wardClassIds = [...new Set(wards.map((w) => String(w.class)))]
+            }
         }
 
         req.user = user
         req.auth = {
             id: user._id,
             profileId,
+            classId,
             linkedStudentIds,
+            wardClassIds,
             email: user.email,
             firstName: user.firstName,
             lastName: user.lastName,

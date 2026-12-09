@@ -155,13 +155,18 @@ export function AcademicsPage({ user }: { user: AuthUser }) {
   }
 
   const isAdmin = user.role === "Admin"
+  const isStudent = user.role === "Student"
 
   return (
     <div className="page-stack">
       <div className="section-header">
         <div>
-          <h1>Classes, Courses, Subjects &amp; Teachers</h1>
-          <p>Organize academic structure, course tracks, and teaching staff.</p>
+          <h1>{isStudent ? "My Class & Subjects" : "Classes, Courses, Subjects & Teachers"}</h1>
+          <p>
+            {isStudent
+              ? "View your assigned class, subjects, courses, and class teachers."
+              : "Organize academic structure, course tracks, and teaching staff."}
+          </p>
         </div>
 
         {isAdmin && (
@@ -241,8 +246,12 @@ export function AcademicsPage({ user }: { user: AuthUser }) {
         classes.length === 0 ? (
           <div className="panel empty-state">
             <Layers size={28} />
-            <strong>No classes created yet</strong>
-            <span>Create a class first before adding subjects or enrolling students.</span>
+            <strong>{isStudent ? "Not assigned to a class yet" : "No classes created yet"}</strong>
+            <span>
+              {isStudent
+                ? "Once an administrator assigns you to a class, it will appear here."
+                : "Create a class first before adding subjects or enrolling students."}
+            </span>
           </div>
         ) : (
           <div className="card-grid">
