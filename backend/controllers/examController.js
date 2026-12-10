@@ -1,64 +1,83 @@
-import { Exam } from "../model/examModel.js"
+import { query } from "../config/db.js"
 
 const serializeExam = (e) => ({
-    id: e._id,
+    id: String(e.id),
     title: e.title || "",
     subject: e.subject,
     examType: e.examType || "Others",
-    class: e.class ? { id: e.class._id, className: e.class.className, classCode: e.class.classCode } : null,
-    teacher: e.teachers?.user
-        ? { id: e.teachers._id, name: `${e.teachers.user.firstName} ${e.teachers.user.lastName}` }
-        : null,
-    examDate: e.ExamDate,
+    class: e.classId ? { id: String(e.classId), className: e.className, classCode: e.classCode } : null,
+    teacher:
+        e.teacherId && e.teacherFirstName
+            ? { id: String(e.teacherId), name: `${e.teacherFirstName} ${e.teacherLastName}` }
+            : null,
+    examDate: e.examDate,
     startTime: e.startTime,
     endTime: e.endTime,
-    duration: e.duration,
-    totalMark: e.totalMark,
-    passMark: e.passMark,
+    duration: Number(e.duration),
+    totalMark: Number(e.totalMark),
+    passMark: Number(e.passMark),
     status: e.status,
     instruction: e.instruction || "",
     createdAt: e.createdAt,
 })
 
+const EXAM_SELECT = `
+    SELECT e.id, e.title, e.subject, e.examType, e.classId, e.teacherId,
+           e.examDate, e.startTime, e.endTime, e.duration, e.totalMark, e.passMark,
+           e.status, e.instruction, e.createdAt,
+           c.className, c.classCode,
+           u.firstName AS teacherFirstName, u.lastName AS teacherLastName
+    FROM exams e
+    LEFT JOIN classes c ON c.id = e.classId
+    LEFT JOIN teachers t ON t.id = e.teacherId
+    LEFT JOIN users u ON u.id = t.userId
+`
+
 export const getExams = async (req, res, next) => {
     try {
         const { classId = "", status = "", search = "" } = req.query
-        const filter = { isActive: true }
+        const where = ["e.isActive = 1"]
+        const params = []
 
         if (req.auth?.role === "Student") {
             if (!req.auth.classId) {
                 return res.status(200).json({ success: true, count: 0, exams: [] })
             }
-            filter.class = req.auth.classId
+            where.push("e.classId = ?")
+            params.push(req.auth.classId)
         } else if (req.auth?.role === "Guardian") {
             const wardClassIds = req.auth.wardClassIds || []
             if (wardClassIds.length === 0) {
                 return res.status(200).json({ success: true, count: 0, exams: [] })
             }
-            filter.class = { $in: wardClassIds }
+            where.push(`e.classId IN (${wardClassIds.map(() => "?").join(",")})`)
+            params.push(...wardClassIds)
         } else if (classId && classId !== "all") {
-            filter.class = classId
+            where.push("e.classId = ?")
+            params.push(classId)
         }
-        if (status && status !== "all") filter.status = status
 
-        const exams = await Exam.find(filter)
-            .populate("class", "className classCode")
-            .populate({ path: "teachers", populate: { path: "user", select: "firstName lastName" } })
-            .sort({ ExamDate: 1, createdAt: -1 })
+        if (status && status !== "all") {
+            where.push("e.status = ?")
+            params.push(status)
+        }
 
-        const searchTerm = String(search).trim().toLowerCase()
-        const filtered = exams.filter((e) => {
-            if (!searchTerm) return true
-            return (
-                (e.title || "").toLowerCase().includes(searchTerm) ||
-                e.subject.toLowerCase().includes(searchTerm)
-            )
-        })
+        const searchTerm = String(search).trim()
+        if (searchTerm) {
+            const like = `%${searchTerm}%`
+            where.push("(e.title LIKE ? OR e.subject LIKE ?)")
+            params.push(like, like)
+        }
+
+        const rows = await query(
+            `${EXAM_SELECT} WHERE ${where.join(" AND ")} ORDER BY e.examDate ASC, e.createdAt DESC`,
+            params
+        )
 
         return res.status(200).json({
             success: true,
-            count: filtered.length,
-            exams: filtered.map(serializeExam),
+            count: rows.length,
+            exams: rows.map(serializeExam),
         })
     } catch (error) {
         next(error)
@@ -91,30 +110,32 @@ export const createExam = async (req, res, next) => {
             })
         }
 
-        const created = await Exam.create({
-            title: title.trim(),
-            subject: subject.trim(),
-            examType,
-            class: classId,
-            ...(teacherId && { teachers: teacherId }),
-            ExamDate: new Date(examDate),
-            startTime: String(startTime).trim(),
-            endTime: String(endTime).trim(),
-            duration: Number(duration),
-            totalMark: Number(totalMark),
-            passMark: Number(passMark),
-            status,
-            instruction: String(instruction).trim(),
-        })
+        const insertRes = await query(
+            `INSERT INTO exams (title, subject, examType, classId, teacherId, examDate, startTime, endTime, duration, totalMark, passMark, status, instruction)
+             VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+            [
+                title.trim(),
+                subject.trim(),
+                examType,
+                classId,
+                teacherId || null,
+                examDate.slice(0, 10),
+                String(startTime).trim(),
+                String(endTime).trim(),
+                Number(duration),
+                Number(totalMark),
+                Number(passMark),
+                status,
+                String(instruction).trim(),
+            ]
+        )
 
-        const populated = await Exam.findById(created._id)
-            .populate("class", "className classCode")
-            .populate({ path: "teachers", populate: { path: "user", select: "firstName lastName" } })
+        const rows = await query(`${EXAM_SELECT} WHERE e.id = ? LIMIT 1`, [insertRes.insertId])
 
         return res.status(201).json({
             success: true,
             message: "Exam scheduled successfully",
-            exam: serializeExam(populated),
+            exam: serializeExam(rows[0]),
         })
     } catch (error) {
         next(error)
@@ -135,18 +156,17 @@ export const updateExamStatus = async (req, res, next) => {
             })
         }
 
-        const updated = await Exam.findByIdAndUpdate(id, { status }, { new: true })
-            .populate("class", "className classCode")
-            .populate({ path: "teachers", populate: { path: "user", select: "firstName lastName" } })
-
-        if (!updated) {
+        const updateRes = await query("UPDATE exams SET status = ? WHERE id = ?", [status, id])
+        if (updateRes.affectedRows === 0) {
             return res.status(404).json({ success: false, error: true, message: "Exam not found" })
         }
+
+        const rows = await query(`${EXAM_SELECT} WHERE e.id = ? LIMIT 1`, [id])
 
         return res.status(200).json({
             success: true,
             message: `Exam marked as ${status}`,
-            exam: serializeExam(updated),
+            exam: serializeExam(rows[0]),
         })
     } catch (error) {
         next(error)

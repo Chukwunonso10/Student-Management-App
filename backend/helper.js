@@ -1,19 +1,35 @@
-import { v2 as cloudinary } from 'cloudinary';
-import multer from 'multer';
+import { v2 as cloudinary } from "cloudinary"
+import multer from "multer"
+import { query } from "./config/db.js"
 
+/**
+ * Checks whether an email is already used by an Admin or User account (case-insensitive).
+ */
+export const findEmailConflict = async (normalizedEmail) => {
+    const [existingAdmins, existingUsers] = await Promise.all([
+        query("SELECT id FROM admins WHERE LOWER(email) = LOWER(?) LIMIT 1", [normalizedEmail]),
+        query("SELECT id FROM users WHERE LOWER(email) = LOWER(?) LIMIT 1", [normalizedEmail]),
+    ])
+    if (existingAdmins.length > 0) {
+        return "This email belongs to an administrator account and cannot be used"
+    }
+    if (existingUsers.length > 0) {
+        return "A user with this email already exists"
+    }
+    return null
+}
 
-//1. make the connect to create your cloud storage
+// 1. make the connect to create your cloud storage
 const connectCloudinary = () => {
     cloudinary.config({
         cloud_name: process.env.CLOUDINARY_CLOUD_NAME,
         api_key: process.env.CLOUDINARY_API_KEY,
         api_secret: process.env.CLOUDINARY_API_SECRET,
-    });
-};
+    })
+}
 
-export { cloudinary, connectCloudinary };
+export { cloudinary, connectCloudinary }
 
-//create your multer engine that will hold and validate the request
 const storage = multer.memoryStorage()
 
 const Allowed_Types = ["image/jpeg", "image/jpg", "image/webp", "image/png", "application/pdf"]
@@ -34,9 +50,6 @@ export const upload = multer({
 
 export const multermiddleware = upload.single("photo")
 
-//handle errors in multer. 
-//since upload.single() returns a middleware
-//and attaches the image in req.file.buffer
 export const handleAdminUploadPhoto = (req, res, next) => {
     multermiddleware(req, res, (error) => {
         if (error) {
@@ -47,31 +60,23 @@ export const handleAdminUploadPhoto = (req, res, next) => {
     })
 }
 
-//uploading to cloudinary
 export const uploadToCloudinary = (fileBuffer, folder = "school_administration") => {
-    const pipeline = new Promise((resolve, reject) => {
-        // const stream = cloudinary.uploader.upload_stream(uploadoptions, callback)
+    return new Promise((resolve, reject) => {
         const stream = cloudinary.uploader.upload_stream({ folder, resource_type: "auto" }, (error, result) => {
-            if (error) {
-                return reject(error)
-            }
+            if (error) return reject(error)
             resolve({ url: result.secure_url, public_id: result.public_id })
         })
-
         stream.end(fileBuffer)
     })
-
-    return pipeline;
 }
 
 export const deleteFromCloudinary = async (public_id) => {
     if (!public_id) return
     let response = await cloudinary.uploader.destroy(public_id)
-    // Fallback for Cloudinary Dynamic Folder mode where public_id has no folder prefix
-    if (response.result === 'not found' && public_id.includes('/')) {
-        const idWithoutFolder = public_id.split('/').pop()
+    if (response.result === "not found" && public_id.includes("/")) {
+        const idWithoutFolder = public_id.split("/").pop()
         response = await cloudinary.uploader.destroy(idWithoutFolder)
     }
-    console.log('Destroy result for', public_id, '-->', response)
+    console.log("Destroy result for", public_id, "-->", response)
     return response
 }

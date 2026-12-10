@@ -1,14 +1,10 @@
 import bcrypt from "bcryptjs"
 import jwt from "jsonwebtoken"
 import { ENV } from "../config/env.js"
-import Admin from "../model/AdminModel.js"
-import User from "../model/userModel.js"
-import { Student } from "../model/studentModel.js"
-import { Teacher } from "../model/teacherModel.js"
-import { Guardian } from "../model/guardianModel.js"
+import { query } from "../config/db.js"
 
 /**
- * Unified login for Admin, Teacher, and Student accounts.
+ * Unified login for Admin, Teacher, Student, and Guardian accounts (MySQL).
  */
 export const unifiedLogin = async (req, res, next) => {
     try {
@@ -17,21 +13,25 @@ export const unifiedLogin = async (req, res, next) => {
             return res.status(400).json({
                 success: false,
                 error: true,
-                message: "Email and password are required"
+                message: "Email and password are required",
             })
         }
 
         const normalizedEmail = email.trim().toLowerCase()
 
-        const admin = await Admin.findOne({ email: normalizedEmail }).select("+password")
-        if (admin) {
+        const adminRows = await query(
+            "SELECT id, firstName, lastName, email, password, photo, isActive FROM admins WHERE LOWER(email) = LOWER(?) LIMIT 1",
+            [normalizedEmail]
+        )
+        if (adminRows.length > 0) {
+            const admin = adminRows[0]
             const isMatch = await bcrypt.compare(password, admin.password)
             if (!isMatch) {
                 return res.status(401).json({ success: false, error: true, message: "Invalid email or password" })
             }
 
             const token = jwt.sign(
-                { id: admin._id, email: admin.email, role: "Admin" },
+                { id: String(admin.id), email: admin.email, role: "Admin" },
                 ENV.JWT_SECRETE,
                 { expiresIn: "1d" }
             )
@@ -42,22 +42,26 @@ export const unifiedLogin = async (req, res, next) => {
                 message: "Successfully logged in",
                 token,
                 user: {
-                    id: admin._id,
+                    id: String(admin.id),
                     firstName: admin.firstName,
                     lastName: admin.lastName,
                     email: admin.email,
                     photo: admin.photo || "",
                     role: "Admin",
-                    isActive: admin.isActive
-                }
+                    isActive: Boolean(admin.isActive),
+                },
             })
         }
 
-        const user = await User.findOne({ email: normalizedEmail, isDeleted: false }).select("+password")
-        if (!user) {
+        const userRows = await query(
+            "SELECT id, firstName, lastName, email, password, role, isActive FROM users WHERE LOWER(email) = LOWER(?) AND isDeleted = 0 LIMIT 1",
+            [normalizedEmail]
+        )
+        if (userRows.length === 0) {
             return res.status(401).json({ success: false, error: true, message: "Invalid email or password" })
         }
 
+        const user = userRows[0]
         const isMatch = await bcrypt.compare(password, user.password)
         if (!isMatch) {
             return res.status(401).json({ success: false, error: true, message: "Invalid email or password" })
@@ -66,21 +70,29 @@ export const unifiedLogin = async (req, res, next) => {
         let profileId = null
         let classId = null
         let linkedStudentIds = []
+
         if (user.role === "Student") {
-            const student = await Student.findOne({ user: user._id }).select("_id class")
-            profileId = student?._id || null
-            classId = student?.class || null
+            const sRows = await query("SELECT id, classId FROM students WHERE userId = ? LIMIT 1", [user.id])
+            if (sRows.length > 0) {
+                profileId = String(sRows[0].id)
+                classId = sRows[0].classId ? String(sRows[0].classId) : null
+            }
         } else if (user.role === "Teacher") {
-            const teacher = await Teacher.findOne({ user: user._id }).select("_id")
-            profileId = teacher?._id || null
+            const tRows = await query("SELECT id FROM teachers WHERE userId = ? LIMIT 1", [user.id])
+            profileId = tRows[0] ? String(tRows[0].id) : null
         } else if (user.role === "Guardian") {
-            const guardian = await Guardian.findOne({ user: user._id }).select("_id students")
-            profileId = guardian?._id || null
-            linkedStudentIds = (guardian?.students || []).map((id) => String(id))
+            const gRows = await query("SELECT id FROM guardians WHERE userId = ? LIMIT 1", [user.id])
+            if (gRows.length > 0) {
+                profileId = String(gRows[0].id)
+                const wardRows = await query("SELECT studentId FROM guardian_students WHERE guardianId = ?", [
+                    gRows[0].id,
+                ])
+                linkedStudentIds = wardRows.map((w) => String(w.studentId))
+            }
         }
 
         const token = jwt.sign(
-            { id: user._id, email: user.email, role: user.role },
+            { id: String(user.id), email: user.email, role: user.role },
             ENV.JWT_SECRETE,
             { expiresIn: "1d" }
         )
@@ -91,7 +103,7 @@ export const unifiedLogin = async (req, res, next) => {
             message: "Successfully logged in",
             token,
             user: {
-                id: user._id,
+                id: String(user.id),
                 profileId,
                 classId,
                 linkedStudentIds,
@@ -100,8 +112,8 @@ export const unifiedLogin = async (req, res, next) => {
                 email: user.email,
                 photo: "",
                 role: user.role,
-                isActive: user.isActive
-            }
+                isActive: Boolean(user.isActive),
+            },
         })
     } catch (error) {
         next(error)
@@ -113,7 +125,7 @@ export const getCurrentUser = async (req, res, next) => {
         return res.status(200).json({
             success: true,
             error: false,
-            user: req.auth
+            user: req.auth,
         })
     } catch (error) {
         next(error)

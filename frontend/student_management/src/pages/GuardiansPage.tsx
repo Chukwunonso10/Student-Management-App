@@ -89,6 +89,10 @@ export function GuardiansPage({ user }: { user: AuthUser }) {
   async function handleCreateGuardian(event: React.FormEvent) {
     event.preventDefault()
     setModalError("")
+    if (form.email.trim().toLowerCase() === user.email.toLowerCase()) {
+      setModalError("This email belongs to your administrator account and cannot be used.")
+      return
+    }
     try {
       setSaving(true)
       await createGuardian(form)

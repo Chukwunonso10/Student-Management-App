@@ -98,6 +98,10 @@ export function StudentsPage({ user }: { user: AuthUser }) {
         setFormError("Please enter first name, last name, and email.")
         return
       }
+      if (form.email.trim().toLowerCase() === user.email.toLowerCase()) {
+        setFormError("This email belongs to your administrator account and cannot be used.")
+        return
+      }
       if (form.password.length < 8) {
         setFormError("Password must be at least 8 characters.")
         return

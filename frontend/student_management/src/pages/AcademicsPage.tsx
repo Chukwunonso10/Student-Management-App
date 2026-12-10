@@ -133,6 +133,10 @@ export function AcademicsPage({ user }: { user: AuthUser }) {
   async function handleCreateTeacher(event: React.FormEvent) {
     event.preventDefault()
     setModalError("")
+    if (teacherForm.email.trim().toLowerCase() === user.email.toLowerCase()) {
+      setModalError("This email belongs to your administrator account and cannot be used.")
+      return
+    }
     try {
       setSaving(true)
       await createTeacher(teacherForm)

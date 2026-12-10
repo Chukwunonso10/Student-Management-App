@@ -1,14 +1,4 @@
-import { Class } from "../model/classModel.js"
-import { Subject } from "../model/subjectModel.js"
-import { Result } from "../model/resultModel.js"
-import { Student } from "../model/studentModel.js"
-import { Teacher } from "../model/teacherModel.js"
-import { Guardian } from "../model/guardianModel.js"
-import { Course } from "../model/courseModel.js"
-import { Exam } from "../model/examModel.js"
-import { Assignment } from "../model/assignmentModel.js"
-import { Announcement } from "../model/announcementModel.js"
-import { Event } from "../model/eventModel.js"
+import { getPool, query } from "../config/db.js"
 
 function computeGrade(score, totalMarks) {
     const pct = (score / totalMarks) * 100
@@ -21,36 +11,64 @@ function computeGrade(score, totalMarks) {
 
 export const getClasses = async (req, res, next) => {
     try {
-        const filter = { isActive: true }
+        const where = ["c.isActive = 1"]
+        const params = []
 
         if (req.auth?.role === "Student") {
             if (!req.auth.classId) {
                 return res.status(200).json({ success: true, count: 0, classes: [] })
             }
-            filter._id = req.auth.classId
+            where.push("c.id = ?")
+            params.push(req.auth.classId)
         } else if (req.auth?.role === "Guardian") {
             const wardClassIds = req.auth.wardClassIds || []
             if (wardClassIds.length === 0) {
                 return res.status(200).json({ success: true, count: 0, classes: [] })
             }
-            filter._id = { $in: wardClassIds }
+            const placeholders = wardClassIds.map(() => "?").join(",")
+            where.push(`c.id IN (${placeholders})`)
+            params.push(...wardClassIds)
         }
 
-        const classes = await Class.find(filter)
-            .populate({ path: "teachers", populate: { path: "user", select: "firstName lastName email" } })
-            .sort({ createdAt: -1 })
+        const classes = await query(
+            `SELECT c.id, c.className, c.classCode, c.academicYear, c.grade, c.createdAt,
+                    (SELECT COUNT(*) FROM students s WHERE s.classId = c.id) AS studentCount
+             FROM classes c
+             WHERE ${where.join(" AND ")}
+             ORDER BY c.createdAt DESC`,
+            params
+        )
+
+        const classIds = classes.map((c) => c.id)
+        const teachersByClass = new Map()
+        if (classIds.length > 0) {
+            const placeholders = classIds.map(() => "?").join(",")
+            const teacherRows = await query(
+                `SELECT ct.classId, t.id AS teacherId, u.firstName, u.lastName
+                 FROM class_teachers ct
+                 JOIN teachers t ON t.id = ct.teacherId
+                 JOIN users u ON u.id = t.userId
+                 WHERE ct.classId IN (${placeholders}) AND u.isDeleted = 0`,
+                classIds
+            )
+            for (const row of teacherRows) {
+                const key = String(row.classId)
+                if (!teachersByClass.has(key)) teachersByClass.set(key, [])
+                teachersByClass.get(key).push({
+                    id: String(row.teacherId),
+                    name: `${row.firstName} ${row.lastName}`,
+                })
+            }
+        }
 
         const data = classes.map((c) => ({
-            id: c._id,
+            id: String(c.id),
             className: c.className,
             classCode: c.classCode,
             academicYear: c.academicYear,
             grade: c.grade,
-            studentCount: c.students?.length || 0,
-            teachers: (c.teachers || []).map((t) => ({
-                id: t._id,
-                name: t.user ? `${t.user.firstName} ${t.user.lastName}` : "Assigned Teacher",
-            })),
+            studentCount: Number(c.studentCount || 0),
+            teachers: teachersByClass.get(String(c.id)) || [],
             createdAt: c.createdAt,
         }))
 
@@ -61,6 +79,7 @@ export const getClasses = async (req, res, next) => {
 }
 
 export const createClass = async (req, res, next) => {
+    const conn = await getPool().getConnection()
     try {
         const { className, classCode, academicYear, grade, teacherId } = req.body || {}
         if (!className?.trim() || !classCode?.trim() || !academicYear?.trim()) {
@@ -71,8 +90,9 @@ export const createClass = async (req, res, next) => {
             })
         }
 
-        const existing = await Class.findOne({ classCode: classCode.trim().toUpperCase() })
-        if (existing) {
+        const normalizedCode = classCode.trim().toUpperCase()
+        const existing = await query("SELECT id FROM classes WHERE classCode = ? LIMIT 1", [normalizedCode])
+        if (existing.length > 0) {
             return res.status(409).json({
                 success: false,
                 error: true,
@@ -80,71 +100,100 @@ export const createClass = async (req, res, next) => {
             })
         }
 
-        const created = await Class.create({
-            className: className.trim(),
-            classCode: classCode.trim().toUpperCase(),
-            academicYear: academicYear.trim(),
-            ...(grade !== undefined && grade !== "" && { grade: Number(grade) }),
-            ...(teacherId && { teachers: [teacherId] }),
-        })
+        await conn.beginTransaction()
+        const [result] = await conn.execute(
+            "INSERT INTO classes (className, classCode, academicYear, grade) VALUES (?, ?, ?, ?)",
+            [
+                className.trim(),
+                normalizedCode,
+                academicYear.trim(),
+                grade !== undefined && grade !== "" ? Number(grade) : null,
+            ]
+        )
 
         if (teacherId) {
-            await Teacher.findByIdAndUpdate(teacherId, { classes: created._id })
+            await conn.execute("INSERT IGNORE INTO class_teachers (classId, teacherId) VALUES (?, ?)", [
+                result.insertId,
+                teacherId,
+            ])
+            await conn.execute("UPDATE teachers SET classId = ? WHERE id = ?", [result.insertId, teacherId])
         }
+        await conn.commit()
+
+        const createdRows = await query(
+            "SELECT id, className, classCode, academicYear, grade FROM classes WHERE id = ? LIMIT 1",
+            [result.insertId]
+        )
+        const c = createdRows[0]
 
         return res.status(201).json({
             success: true,
             message: "Class created successfully",
             classItem: {
-                id: created._id,
-                className: created.className,
-                classCode: created.classCode,
-                academicYear: created.academicYear,
-                grade: created.grade,
+                id: String(c.id),
+                className: c.className,
+                classCode: c.classCode,
+                academicYear: c.academicYear,
+                grade: c.grade,
                 studentCount: 0,
                 teachers: [],
             },
         })
     } catch (error) {
+        await conn.rollback().catch(() => {})
         next(error)
+    } finally {
+        conn.release()
     }
 }
 
 export const getSubjects = async (req, res, next) => {
     try {
         const { classId = "" } = req.query
-        const filter = { isActive: true }
+        const where = ["sub.isActive = 1"]
+        const params = []
 
         if (req.auth?.role === "Student") {
             if (!req.auth.classId) {
                 return res.status(200).json({ success: true, count: 0, subjects: [] })
             }
-            filter.class = req.auth.classId
+            where.push("sub.classId = ?")
+            params.push(req.auth.classId)
         } else if (req.auth?.role === "Guardian") {
             const wardClassIds = req.auth.wardClassIds || []
             if (wardClassIds.length === 0) {
                 return res.status(200).json({ success: true, count: 0, subjects: [] })
             }
-            filter.class = { $in: wardClassIds }
+            const placeholders = wardClassIds.map(() => "?").join(",")
+            where.push(`sub.classId IN (${placeholders})`)
+            params.push(...wardClassIds)
         } else if (classId && classId !== "all") {
-            filter.class = classId
+            where.push("sub.classId = ?")
+            params.push(classId)
         }
 
-        const subjects = await Subject.find(filter)
-            .populate("class", "className classCode")
-            .populate({ path: "teacher", populate: { path: "user", select: "firstName lastName" } })
-            .sort({ createdAt: -1 })
+        const subjects = await query(
+            `SELECT sub.id, sub.name, sub.code, sub.classId, sub.teacherId,
+                    c.className, c.classCode,
+                    u.firstName AS teacherFirstName, u.lastName AS teacherLastName
+             FROM subjects sub
+             LEFT JOIN classes c ON c.id = sub.classId
+             LEFT JOIN teachers t ON t.id = sub.teacherId
+             LEFT JOIN users u ON u.id = t.userId
+             WHERE ${where.join(" AND ")}
+             ORDER BY sub.createdAt DESC`,
+            params
+        )
 
         const data = subjects.map((s) => ({
-            id: s._id,
+            id: String(s.id),
             name: s.name,
             code: s.code,
-            class: s.class
-                ? { id: s.class._id, className: s.class.className, classCode: s.class.classCode }
-                : null,
-            teacher: s.teacher?.user
-                ? { id: s.teacher._id, name: `${s.teacher.user.firstName} ${s.teacher.user.lastName}` }
-                : null,
+            class: s.classId ? { id: String(s.classId), className: s.className, classCode: s.classCode } : null,
+            teacher:
+                s.teacherId && s.teacherFirstName
+                    ? { id: String(s.teacherId), name: `${s.teacherFirstName} ${s.teacherLastName}` }
+                    : null,
         }))
 
         return res.status(200).json({ success: true, count: data.length, subjects: data })
@@ -164,8 +213,9 @@ export const createSubject = async (req, res, next) => {
             })
         }
 
-        const existing = await Subject.findOne({ code: code.trim().toUpperCase() })
-        if (existing) {
+        const normalizedCode = code.trim().toUpperCase()
+        const existing = await query("SELECT id FROM subjects WHERE code = ? LIMIT 1", [normalizedCode])
+        if (existing.length > 0) {
             return res.status(409).json({
                 success: false,
                 error: true,
@@ -173,30 +223,36 @@ export const createSubject = async (req, res, next) => {
             })
         }
 
-        const created = await Subject.create({
-            name: name.trim(),
-            code: code.trim().toUpperCase(),
-            class: classId,
-            ...(teacherId && { teacher: teacherId }),
-        })
+        const result = await query(
+            "INSERT INTO subjects (name, code, classId, teacherId) VALUES (?, ?, ?, ?)",
+            [name.trim(), normalizedCode, classId, teacherId || null]
+        )
 
-        const populated = await Subject.findById(created._id)
-            .populate("class", "className classCode")
-            .populate({ path: "teacher", populate: { path: "user", select: "firstName lastName" } })
+        const rows = await query(
+            `SELECT sub.id, sub.name, sub.code, sub.classId, sub.teacherId,
+                    c.className, c.classCode,
+                    u.firstName AS teacherFirstName, u.lastName AS teacherLastName
+             FROM subjects sub
+             LEFT JOIN classes c ON c.id = sub.classId
+             LEFT JOIN teachers t ON t.id = sub.teacherId
+             LEFT JOIN users u ON u.id = t.userId
+             WHERE sub.id = ? LIMIT 1`,
+            [result.insertId]
+        )
+        const s = rows[0]
 
         return res.status(201).json({
             success: true,
             message: "Subject created successfully",
             subject: {
-                id: populated._id,
-                name: populated.name,
-                code: populated.code,
-                class: populated.class
-                    ? { id: populated.class._id, className: populated.class.className, classCode: populated.class.classCode }
-                    : null,
-                teacher: populated.teacher?.user
-                    ? { id: populated.teacher._id, name: `${populated.teacher.user.firstName} ${populated.teacher.user.lastName}` }
-                    : null,
+                id: String(s.id),
+                name: s.name,
+                code: s.code,
+                class: s.classId ? { id: String(s.classId), className: s.className, classCode: s.classCode } : null,
+                teacher:
+                    s.teacherId && s.teacherFirstName
+                        ? { id: String(s.teacherId), name: `${s.teacherFirstName} ${s.teacherLastName}` }
+                        : null,
             },
         })
     } catch (error) {
@@ -204,63 +260,83 @@ export const createSubject = async (req, res, next) => {
     }
 }
 
+const RESULT_SELECT = `
+    SELECT r.id, r.examTitle, r.term, r.score, r.totalMarks, r.grade, r.remarks, r.createdAt,
+           r.studentId, r.classId, r.subjectId,
+           u.firstName AS studentFirstName, u.lastName AS studentLastName, u.email AS studentEmail,
+           c.className, c.classCode,
+           sub.name AS subjectName, sub.code AS subjectCode
+    FROM results r
+    LEFT JOIN students s ON s.id = r.studentId
+    LEFT JOIN users u ON u.id = s.userId
+    LEFT JOIN classes c ON c.id = r.classId
+    LEFT JOIN subjects sub ON sub.id = r.subjectId
+`
+
 export const getResults = async (req, res, next) => {
     try {
         const { classId = "", subjectId = "", search = "" } = req.query
-        const filter = {}
+        const where = ["1 = 1"]
+        const params = []
 
         if (req.auth.role === "Student") {
             if (!req.auth.profileId) {
                 return res.status(200).json({ success: true, count: 0, results: [] })
             }
-            filter.student = req.auth.profileId
+            where.push("r.studentId = ?")
+            params.push(req.auth.profileId)
         } else if (req.auth.role === "Guardian") {
             const linkedIds = req.auth.linkedStudentIds || []
             if (linkedIds.length === 0) {
                 return res.status(200).json({ success: true, count: 0, results: [] })
             }
-            filter.student = { $in: linkedIds }
+            const placeholders = linkedIds.map(() => "?").join(",")
+            where.push(`r.studentId IN (${placeholders})`)
+            params.push(...linkedIds)
         }
 
-        if (classId && classId !== "all") filter.class = classId
-        if (subjectId && subjectId !== "all") filter.subject = subjectId
+        if (classId && classId !== "all") {
+            where.push("r.classId = ?")
+            params.push(classId)
+        }
+        if (subjectId && subjectId !== "all") {
+            where.push("r.subjectId = ?")
+            params.push(subjectId)
+        }
 
-        const results = await Result.find(filter)
-            .populate({ path: "student", populate: { path: "user", select: "firstName lastName email" } })
-            .populate("class", "className classCode")
-            .populate("subject", "name code")
-            .sort({ createdAt: -1 })
+        const searchTerm = String(search).trim()
+        if (searchTerm) {
+            const like = `%${searchTerm}%`
+            where.push(
+                "(CONCAT(COALESCE(u.firstName, ''), ' ', COALESCE(u.lastName, '')) LIKE ? OR r.examTitle LIKE ? OR COALESCE(sub.name, '') LIKE ?)"
+            )
+            params.push(like, like, like)
+        }
 
-        const searchTerm = String(search).trim().toLowerCase()
-        const mapped = results
-            .filter((r) => {
-                if (!searchTerm) return true
-                const studentName = r.student?.user
-                    ? `${r.student.user.firstName} ${r.student.user.lastName}`.toLowerCase()
-                    : ""
-                const examMatch = r.examTitle.toLowerCase().includes(searchTerm)
-                const subjectMatch = r.subject?.name?.toLowerCase().includes(searchTerm)
-                return studentName.includes(searchTerm) || examMatch || Boolean(subjectMatch)
-            })
-            .map((r) => ({
-                id: r._id,
-                examTitle: r.examTitle,
-                term: r.term,
-                score: r.score,
-                totalMarks: r.totalMarks,
-                grade: r.grade,
-                remarks: r.remarks,
-                student: r.student?.user
-                    ? {
-                          id: r.student._id,
-                          name: `${r.student.user.firstName} ${r.student.user.lastName}`,
-                          email: r.student.user.email,
-                      }
-                    : null,
-                class: r.class ? { id: r.class._id, className: r.class.className, classCode: r.class.classCode } : null,
-                subject: r.subject ? { id: r.subject._id, name: r.subject.name, code: r.subject.code } : null,
-                createdAt: r.createdAt,
-            }))
+        const rows = await query(
+            `${RESULT_SELECT} WHERE ${where.join(" AND ")} ORDER BY r.createdAt DESC`,
+            params
+        )
+
+        const mapped = rows.map((r) => ({
+            id: String(r.id),
+            examTitle: r.examTitle,
+            term: r.term,
+            score: Number(r.score),
+            totalMarks: Number(r.totalMarks),
+            grade: r.grade,
+            remarks: r.remarks || "",
+            student: r.studentId
+                ? {
+                      id: String(r.studentId),
+                      name: r.studentFirstName ? `${r.studentFirstName} ${r.studentLastName}` : "Student",
+                      email: r.studentEmail || "",
+                  }
+                : null,
+            class: r.classId ? { id: String(r.classId), className: r.className, classCode: r.classCode } : null,
+            subject: r.subjectId ? { id: String(r.subjectId), name: r.subjectName, code: r.subjectCode } : null,
+            createdAt: r.createdAt,
+        }))
 
         return res.status(200).json({ success: true, count: mapped.length, results: mapped })
     } catch (error) {
@@ -291,49 +367,47 @@ export const createResult = async (req, res, next) => {
 
         const grade = computeGrade(numericScore, numericTotal)
 
-        const created = await Result.create({
-            student: studentId,
-            class: classId,
-            subject: subjectId,
-            examTitle: examTitle.trim(),
-            term: term?.trim() || "Term 1",
-            score: numericScore,
-            totalMarks: numericTotal,
-            grade,
-            remarks: remarks.trim(),
-            recordedBy: req.auth.id,
-        })
+        const insertRes = await query(
+            `INSERT INTO results (studentId, classId, subjectId, examTitle, term, score, totalMarks, grade, remarks, recordedBy)
+             VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+            [
+                studentId,
+                classId,
+                subjectId,
+                examTitle.trim(),
+                term?.trim() || "Term 1",
+                numericScore,
+                numericTotal,
+                grade,
+                remarks.trim(),
+                req.auth.id,
+            ]
+        )
 
-        const populated = await Result.findById(created._id)
-            .populate({ path: "student", populate: { path: "user", select: "firstName lastName email" } })
-            .populate("class", "className classCode")
-            .populate("subject", "name code")
+        const rows = await query(`${RESULT_SELECT} WHERE r.id = ? LIMIT 1`, [insertRes.insertId])
+        const r = rows[0]
 
         return res.status(201).json({
             success: true,
             message: "Result recorded successfully",
             result: {
-                id: populated._id,
-                examTitle: populated.examTitle,
-                term: populated.term,
-                score: populated.score,
-                totalMarks: populated.totalMarks,
-                grade: populated.grade,
-                remarks: populated.remarks,
-                student: populated.student?.user
+                id: String(r.id),
+                examTitle: r.examTitle,
+                term: r.term,
+                score: Number(r.score),
+                totalMarks: Number(r.totalMarks),
+                grade: r.grade,
+                remarks: r.remarks || "",
+                student: r.studentId
                     ? {
-                          id: populated.student._id,
-                          name: `${populated.student.user.firstName} ${populated.student.user.lastName}`,
-                          email: populated.student.user.email,
+                          id: String(r.studentId),
+                          name: r.studentFirstName ? `${r.studentFirstName} ${r.studentLastName}` : "Student",
+                          email: r.studentEmail || "",
                       }
                     : null,
-                class: populated.class
-                    ? { id: populated.class._id, className: populated.class.className, classCode: populated.class.classCode }
-                    : null,
-                subject: populated.subject
-                    ? { id: populated.subject._id, name: populated.subject.name, code: populated.subject.code }
-                    : null,
-                createdAt: populated.createdAt,
+                class: r.classId ? { id: String(r.classId), className: r.className, classCode: r.classCode } : null,
+                subject: r.subjectId ? { id: String(r.subjectId), name: r.subjectName, code: r.subjectCode } : null,
+                createdAt: r.createdAt,
             },
         })
     } catch (error) {
@@ -346,106 +420,148 @@ export const getDashboardOverview = async (req, res, next) => {
         const isStudent = req.auth.role === "Student"
         const isGuardian = req.auth.role === "Guardian"
 
-        let resultFilter = {}
-        let classFilter = { isActive: true }
-        let subjectFilter = { isActive: true }
-        let courseFilter = { courseStatus: "Active" }
-        let examFilter = { isActive: true }
-        let assignmentFilter = { isActive: true }
+        let resultWhere = "1 = 1"
+        let resultParams = []
+        let classWhere = "isActive = 1"
+        let classParams = []
+        let subjectWhere = "isActive = 1"
+        let subjectParams = []
+        let courseCountQuery = ["SELECT COUNT(*) AS total FROM courses WHERE courseStatus = 'Active'", []]
+        let examWhere = "isActive = 1"
+        let examParams = []
+        let assignmentWhere = "isActive = 1"
+        let assignmentParams = []
 
         if (isStudent) {
-            resultFilter = req.auth.profileId ? { student: req.auth.profileId } : { _id: null }
-            const scopedClass = req.auth.classId || null
-            classFilter = scopedClass ? { isActive: true, _id: scopedClass } : { _id: null }
-            subjectFilter = scopedClass ? { isActive: true, class: scopedClass } : { _id: null }
-            courseFilter = scopedClass ? { courseStatus: "Active", courseClass: scopedClass } : { _id: null }
-            examFilter = scopedClass ? { isActive: true, class: scopedClass } : { _id: null }
-            assignmentFilter = scopedClass ? { isActive: true, class: scopedClass } : { _id: null }
+            resultWhere = req.auth.profileId ? "r.studentId = ?" : "1 = 0"
+            resultParams = req.auth.profileId ? [req.auth.profileId] : []
+
+            if (req.auth.classId) {
+                classWhere = "isActive = 1 AND id = ?"
+                classParams = [req.auth.classId]
+                subjectWhere = "isActive = 1 AND classId = ?"
+                subjectParams = [req.auth.classId]
+                courseCountQuery = [
+                    "SELECT COUNT(DISTINCT c.id) AS total FROM courses c JOIN course_classes cc ON cc.courseId = c.id WHERE c.courseStatus = 'Active' AND cc.classId = ?",
+                    [req.auth.classId],
+                ]
+                examWhere = "isActive = 1 AND classId = ?"
+                examParams = [req.auth.classId]
+                assignmentWhere = "isActive = 1 AND classId = ?"
+                assignmentParams = [req.auth.classId]
+            } else {
+                classWhere = "1 = 0"
+                subjectWhere = "1 = 0"
+                courseCountQuery = ["SELECT 0 AS total", []]
+                examWhere = "1 = 0"
+                assignmentWhere = "1 = 0"
+            }
         } else if (isGuardian) {
             const linkedIds = req.auth.linkedStudentIds || []
             const wardClassIds = req.auth.wardClassIds || []
-            resultFilter = linkedIds.length > 0 ? { student: { $in: linkedIds } } : { _id: null }
-            classFilter = wardClassIds.length > 0 ? { isActive: true, _id: { $in: wardClassIds } } : { _id: null }
-            subjectFilter = wardClassIds.length > 0 ? { isActive: true, class: { $in: wardClassIds } } : { _id: null }
-            courseFilter = wardClassIds.length > 0 ? { courseStatus: "Active", courseClass: { $in: wardClassIds } } : { _id: null }
-            examFilter = wardClassIds.length > 0 ? { isActive: true, class: { $in: wardClassIds } } : { _id: null }
-            assignmentFilter = wardClassIds.length > 0 ? { isActive: true, class: { $in: wardClassIds } } : { _id: null }
+
+            if (linkedIds.length > 0) {
+                resultWhere = `r.studentId IN (${linkedIds.map(() => "?").join(",")})`
+                resultParams = [...linkedIds]
+            } else {
+                resultWhere = "1 = 0"
+            }
+
+            if (wardClassIds.length > 0) {
+                const ph = wardClassIds.map(() => "?").join(",")
+                classWhere = `isActive = 1 AND id IN (${ph})`
+                classParams = [...wardClassIds]
+                subjectWhere = `isActive = 1 AND classId IN (${ph})`
+                subjectParams = [...wardClassIds]
+                courseCountQuery = [
+                    `SELECT COUNT(DISTINCT c.id) AS total FROM courses c JOIN course_classes cc ON cc.courseId = c.id WHERE c.courseStatus = 'Active' AND cc.classId IN (${ph})`,
+                    [...wardClassIds],
+                ]
+                examWhere = `isActive = 1 AND classId IN (${ph})`
+                examParams = [...wardClassIds]
+                assignmentWhere = `isActive = 1 AND classId IN (${ph})`
+                assignmentParams = [...wardClassIds]
+            } else {
+                classWhere = "1 = 0"
+                subjectWhere = "1 = 0"
+                courseCountQuery = ["SELECT 0 AS total", []]
+                examWhere = "1 = 0"
+                assignmentWhere = "1 = 0"
+            }
         }
 
         const [
-            studentCount,
-            teacherCount,
-            guardianCount,
-            classCount,
-            subjectCount,
-            courseCount,
-            examCount,
-            assignmentCount,
-            announcementCount,
-            eventCount,
-            results,
+            stuCountRows,
+            teaCountRows,
+            guardCountRows,
+            clsCountRows,
+            subCountRows,
+            crsCountRows,
+            exCountRows,
+            assCountRows,
+            annCountRows,
+            evCountRows,
+            recentRows,
+            aggRows,
         ] = await Promise.all([
             isStudent
-                ? Promise.resolve(1)
+                ? Promise.resolve([{ total: 1 }])
                 : isGuardian
-                  ? Promise.resolve((req.auth.linkedStudentIds || []).length)
-                  : Student.countDocuments(),
-            Teacher.countDocuments(),
-            Guardian.countDocuments(),
-            Class.countDocuments(classFilter),
-            Subject.countDocuments(subjectFilter),
-            Course.countDocuments(courseFilter),
-            Exam.countDocuments(examFilter),
-            Assignment.countDocuments(assignmentFilter),
-            Announcement.countDocuments(),
-            Event.countDocuments(),
-            Result.find(resultFilter)
-                .populate({ path: "student", populate: { path: "user", select: "firstName lastName" } })
-                .populate("subject", "name code")
-                .populate("class", "className")
-                .sort({ createdAt: -1 })
-                .limit(5),
+                  ? Promise.resolve([{ total: (req.auth.linkedStudentIds || []).length }])
+                  : query("SELECT COUNT(*) AS total FROM students"),
+            query("SELECT COUNT(*) AS total FROM teachers"),
+            query("SELECT COUNT(*) AS total FROM guardians"),
+            query(`SELECT COUNT(*) AS total FROM classes WHERE ${classWhere}`, classParams),
+            query(`SELECT COUNT(*) AS total FROM subjects WHERE ${subjectWhere}`, subjectParams),
+            query(courseCountQuery[0], courseCountQuery[1]),
+            query(`SELECT COUNT(*) AS total FROM exams WHERE ${examWhere}`, examParams),
+            query(`SELECT COUNT(*) AS total FROM assignments WHERE ${assignmentWhere}`, assignmentParams),
+            query("SELECT COUNT(*) AS total FROM announcements"),
+            query("SELECT COUNT(*) AS total FROM events"),
+            query(`${RESULT_SELECT} WHERE ${resultWhere} ORDER BY r.createdAt DESC LIMIT 5`, resultParams),
+            query(
+                `SELECT r.score, r.totalMarks, r.grade FROM results r WHERE ${resultWhere}`,
+                resultParams
+            ),
         ])
 
-        const allScopedResults = await Result.find(resultFilter).select("score totalMarks grade")
-
-        const passCount = allScopedResults.filter((r) => r.grade !== "F").length
+        const passCount = aggRows.filter((r) => r.grade !== "F").length
         const avgPct =
-            allScopedResults.length > 0
+            aggRows.length > 0
                 ? Math.round(
-                      allScopedResults.reduce((acc, r) => acc + (r.score / r.totalMarks) * 100, 0) /
-                          allScopedResults.length
+                      aggRows.reduce((acc, r) => acc + (Number(r.score) / Number(r.totalMarks)) * 100, 0) /
+                          aggRows.length
                   )
                 : 0
-        const passRate = allScopedResults.length > 0 ? Math.round((passCount / allScopedResults.length) * 100) : 0
+        const passRate = aggRows.length > 0 ? Math.round((passCount / aggRows.length) * 100) : 0
 
         return res.status(200).json({
             success: true,
             role: req.auth.role,
             stats: {
-                studentCount,
-                teacherCount,
-                guardianCount,
-                classCount,
-                subjectCount,
-                courseCount,
-                examCount,
-                assignmentCount,
-                announcementCount,
-                eventCount,
-                resultCount: allScopedResults.length,
+                studentCount: Number(stuCountRows[0]?.total || 0),
+                teacherCount: Number(teaCountRows[0]?.total || 0),
+                guardianCount: Number(guardCountRows[0]?.total || 0),
+                classCount: Number(clsCountRows[0]?.total || 0),
+                subjectCount: Number(subCountRows[0]?.total || 0),
+                courseCount: Number(crsCountRows[0]?.total || 0),
+                examCount: Number(exCountRows[0]?.total || 0),
+                assignmentCount: Number(assCountRows[0]?.total || 0),
+                announcementCount: Number(annCountRows[0]?.total || 0),
+                eventCount: Number(evCountRows[0]?.total || 0),
+                resultCount: aggRows.length,
                 avgPercentage: avgPct,
                 passRate,
             },
-            recentResults: results.map((r) => ({
-                id: r._id,
+            recentResults: recentRows.map((r) => ({
+                id: String(r.id),
                 examTitle: r.examTitle,
-                score: r.score,
-                totalMarks: r.totalMarks,
+                score: Number(r.score),
+                totalMarks: Number(r.totalMarks),
                 grade: r.grade,
-                studentName: r.student?.user ? `${r.student.user.firstName} ${r.student.user.lastName}` : "Student",
-                subjectName: r.subject?.name || "Subject",
-                className: r.class?.className || "Class",
+                studentName: r.studentFirstName ? `${r.studentFirstName} ${r.studentLastName}` : "Student",
+                subjectName: r.subjectName || "Subject",
+                className: r.className || "Class",
             })),
         })
     } catch (error) {

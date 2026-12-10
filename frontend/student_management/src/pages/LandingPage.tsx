@@ -1,3 +1,4 @@
+import { useEffect, useState } from "react"
 import { Link } from "react-router-dom"
 import {
   ArrowRight,
@@ -9,7 +10,7 @@ import {
   Sparkles,
   Users,
 } from "lucide-react"
-import type { AuthUser } from "../api/client"
+import { getPublicOverview, type AuthUser, type PublicOverviewResponse } from "../api/client"
 import { PublicShell } from "../components/PublicShell"
 
 interface LandingPageProps {
@@ -18,6 +19,30 @@ interface LandingPageProps {
 }
 
 export function LandingPage({ user, backendStatus }: LandingPageProps) {
+  const [summary, setSummary] = useState<PublicOverviewResponse | null>(null)
+
+  useEffect(() => {
+    async function loadSummary() {
+      try {
+        const res = await getPublicOverview()
+        setSummary(res)
+      } catch {
+        setSummary(null)
+      }
+    }
+
+    loadSummary()
+  }, [])
+
+  const stats = summary?.stats || {
+    studentCount: 0,
+    teacherCount: 0,
+    classCount: 0,
+    subjectCount: 0,
+    courseCount: 0,
+    eventCount: 0,
+  }
+
   return (
     <PublicShell user={user} backendStatus={backendStatus} darkHeader>
       <div className="landing-hero-wrap home-hero-pad">
@@ -30,8 +55,8 @@ export function LandingPage({ user, backendStatus }: LandingPageProps) {
               Building Brighter Futures Through <span>Connected</span> Learning.
             </h1>
             <p>
-              Scholaris brings together student records, class enrollments, teaching staff, and
-              examination analytics in one streamlined portal built for clarity and speed.
+              Scholaris brings together student records, class enrollments, teaching staff,
+              guardians, and examination analytics in one streamlined portal.
             </p>
             <div className="hero-actions">
               <Link to={user ? "/dashboard" : "/login"} className="btn btn-gold">
@@ -44,16 +69,16 @@ export function LandingPage({ user, backendStatus }: LandingPageProps) {
 
             <div className="hero-metrics">
               <div>
-                <strong>3 Portals</strong>
-                <span>Admin, Teacher &amp; Student</span>
+                <strong className="mono">{stats.studentCount}</strong>
+                <span>Enrolled Students</span>
               </div>
               <div>
-                <strong>Instant</strong>
-                <span>Auto-graded transcripts</span>
+                <strong className="mono">{stats.classCount}</strong>
+                <span>Active Classes</span>
               </div>
               <div>
-                <strong>Live Sync</strong>
-                <span>Real-time class rosters</span>
+                <strong className="mono">{stats.teacherCount}</strong>
+                <span>Teaching Staff</span>
               </div>
             </div>
           </div>
@@ -67,17 +92,17 @@ export function LandingPage({ user, backendStatus }: LandingPageProps) {
             <div className="bento-tile glass">
               <Users size={26} />
               <h3>Unified Directory</h3>
-              <p>Search students, filter classes, and manage enrollments in seconds.</p>
+              <p>Manage students, guardians, and teachers with live MongoDB search.</p>
             </div>
             <div className="bento-tile cobalt">
               <BookOpen size={26} />
-              <h3>Classes &amp; Subjects</h3>
-              <p>Structured curriculum mapping linking teachers directly to classrooms.</p>
+              <h3>Classes &amp; Courses</h3>
+              <p>{stats.courseCount} active courses and {stats.subjectCount} subjects in catalog.</p>
             </div>
             <div className="bento-tile cream">
               <ShieldCheck size={26} />
               <h3>Role Security</h3>
-              <p>JWT-protected routes tailored to administrators, teachers, and students.</p>
+              <p>JWT-protected portals for Admin, Teacher, Student, and Guardian accounts.</p>
             </div>
           </div>
         </section>
@@ -93,66 +118,63 @@ export function LandingPage({ user, backendStatus }: LandingPageProps) {
             <div className="landing-card-icon blue">
               <GraduationCap size={20} />
             </div>
-            <h3>Student Enrollment &amp; Search</h3>
-            <p>Guided student onboarding, class assignment, and instant filtering by status or cohort.</p>
+            <h3>Student &amp; Guardian Portal</h3>
+            <p>Guided student onboarding, class assignment, guardian ward linking, and daily attendance.</p>
           </article>
           <article className="landing-card">
             <div className="landing-card-icon amber">
               <BookOpen size={20} />
             </div>
-            <h3>Class &amp; Subject Catalog</h3>
-            <p>Organize academic terms, assign lead teachers, and track class capacity at a glance.</p>
+            <h3>Classes, Courses &amp; Tasks</h3>
+            <p>Organize academic classes, courses, assignments, and exams directly from the portal.</p>
           </article>
           <article className="landing-card">
             <div className="landing-card-icon emerald">
               <Award size={20} />
             </div>
-            <h3>Examination Transcripts</h3>
-            <p>Record scores with live grade previews while students view only their own published results.</p>
+            <h3>Scoped Examination Access</h3>
+            <p>Students see only their own class, subjects, and published results after sign-in.</p>
           </article>
         </div>
       </section>
 
       <section id="campuses" className="landing-campuses">
         <div className="landing-section-head light">
-          <span className="section-tag dark">ACADEMIC TRACKS</span>
-          <h2>Structured from Foundation to Senior Scholars</h2>
+          <span className="section-tag dark">LIVE ACADEMIC CATALOG</span>
+          <h2>Active Classes &amp; Courses</h2>
         </div>
-        <div id="programs" className="campus-grid">
-          <div className="campus-col">
-            <div className="campus-head">
-              <Building2 size={18} />
-              <div>
-                <strong>Junior Academy</strong>
-                <span>Grades 1 – 6</span>
+
+        {!summary || (summary.classes.length === 0 && summary.courses.length === 0) ? (
+          <div className="campus-grid">
+            <div className="campus-col">
+              <div className="campus-head">
+                <Building2 size={18} />
+                <div>
+                  <strong>No classes or courses created yet</strong>
+                  <span>Sign in as Admin to create classes and courses</span>
+                </div>
               </div>
+              <div className="campus-item">Classes and courses added in the portal appear here live.</div>
             </div>
-            <div className="campus-item">Core Literacy &amp; Numeracy</div>
-            <div className="campus-item">Foundational Science Labs</div>
           </div>
-          <div className="campus-col">
-            <div className="campus-head">
-              <Building2 size={18} />
-              <div>
-                <strong>Middle School</strong>
-                <span>Grades 7 – 9</span>
+        ) : (
+          <div id="programs" className="campus-grid">
+            {summary.classes.slice(0, 3).map((cls) => (
+              <div key={cls.id} className="campus-col">
+                <div className="campus-head">
+                  <Building2 size={18} />
+                  <div>
+                    <strong>{cls.className}</strong>
+                    <span>{cls.classCode} · {cls.academicYear}</span>
+                  </div>
+                </div>
+                <div className="campus-item">
+                  {cls.grade !== null ? `Grade ${cls.grade}` : "Active School Cohort"}
+                </div>
               </div>
-            </div>
-            <div className="campus-item">STEM &amp; Digital Computing</div>
-            <div className="campus-item">Humanities &amp; Languages</div>
+            ))}
           </div>
-          <div className="campus-col">
-            <div className="campus-head">
-              <Building2 size={18} />
-              <div>
-                <strong>Senior College</strong>
-                <span>Grades 10 – 12</span>
-              </div>
-            </div>
-            <div className="campus-item">Advanced Sciences &amp; Calculus</div>
-            <div className="campus-item">University Prep &amp; Seminars</div>
-          </div>
-        </div>
+        )}
       </section>
     </PublicShell>
   )

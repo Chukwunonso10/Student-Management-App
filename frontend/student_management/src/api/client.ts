@@ -9,6 +9,7 @@ export type {
   ExamItem,
   GuardianItem,
   OverviewResponse,
+  PublicOverviewResponse,
   ResultItem,
   Role,
   StudentItem,
@@ -341,4 +342,18 @@ export function createResult(resultData: {
   remarks?: string
 }) {
   return sendRequest("/api/results", "POST", resultData)
+}
+
+
+export function getPublicOverview() {
+  return sendRequest("/api/public/overview")
+}
+
+export function submitContactInquiry(data: {
+  name: string
+  email: string
+  subject: string
+  message: string
+}) {
+  return sendRequest("/api/public/contact", "POST", data)
 }

@@ -1,14 +1,10 @@
 import jwt from "jsonwebtoken"
 import { ENV } from "../config/env.js"
-import Admin from "../model/AdminModel.js"
-import User from "../model/userModel.js"
-import { Student } from "../model/studentModel.js"
-import { Teacher } from "../model/teacherModel.js"
-import { Guardian } from "../model/guardianModel.js"
+import { query } from "../config/db.js"
 
 /**
  * Verifies the Bearer JWT and attaches normalized account details to req.auth.
- * Supports Admin, Teacher, Student, and Guardian accounts.
+ * Supports Admin, Teacher, Student, and Guardian accounts in MySQL.
  */
 export const protect = async (req, res, next) => {
     try {
@@ -25,50 +21,67 @@ export const protect = async (req, res, next) => {
         const decoded = jwt.verify(token, ENV.JWT_SECRETE)
 
         if (decoded.role === "Admin" || !decoded.role) {
-            const adminUser = await Admin.findOne({ email: decoded.email })
-            if (adminUser) {
+            const adminRows = await query(
+                "SELECT id, firstName, lastName, email, photo, isActive FROM admins WHERE LOWER(email) = LOWER(?) LIMIT 1",
+                [decoded.email]
+            )
+            if (adminRows.length > 0) {
+                const adminUser = adminRows[0]
                 req.user = adminUser
                 req.auth = {
-                    id: adminUser._id,
+                    id: String(adminUser.id),
                     email: adminUser.email,
                     firstName: adminUser.firstName,
                     lastName: adminUser.lastName,
                     photo: adminUser.photo || "",
-                    role: "Admin"
+                    role: "Admin",
                 }
                 return next()
             }
         }
 
-        const user = await User.findOne({ email: decoded.email, isDeleted: false })
-        if (!user) {
+        const userRows = await query(
+            "SELECT id, firstName, lastName, email, role, isActive FROM users WHERE LOWER(email) = LOWER(?) AND isDeleted = 0 LIMIT 1",
+            [decoded.email]
+        )
+        if (userRows.length === 0) {
             return res.status(401).json({ success: false, error: true, message: "Account not found" })
         }
 
+        const user = userRows[0]
         let profileId = null
         let classId = null
         let linkedStudentIds = []
         let wardClassIds = []
+
         if (user.role === "Student") {
-            const student = await Student.findOne({ user: user._id }).select("_id class")
-            profileId = student?._id || null
-            classId = student?.class || null
+            const stuRows = await query("SELECT id, classId FROM students WHERE userId = ? LIMIT 1", [user.id])
+            if (stuRows.length > 0) {
+                profileId = String(stuRows[0].id)
+                classId = stuRows[0].classId ? String(stuRows[0].classId) : null
+            }
         } else if (user.role === "Teacher") {
-            const teacher = await Teacher.findOne({ user: user._id }).select("_id")
-            profileId = teacher?._id || null
+            const tRows = await query("SELECT id FROM teachers WHERE userId = ? LIMIT 1", [user.id])
+            profileId = tRows[0] ? String(tRows[0].id) : null
         } else if (user.role === "Guardian") {
-            const guardian = await Guardian.findOne({ user: user._id }).select("_id students")
-            profileId = guardian?._id || null
-            linkedStudentIds = (guardian?.students || []).map((id) => String(id))
-            if (linkedStudentIds.length > 0) {
-                const wards = await Student.find({ _id: { $in: linkedStudentIds }, class: { $ne: null } }).select("class")
-                wardClassIds = [...new Set(wards.map((w) => String(w.class)))]
+            const gRows = await query("SELECT id FROM guardians WHERE userId = ? LIMIT 1", [user.id])
+            if (gRows.length > 0) {
+                profileId = String(gRows[0].id)
+                const wards = await query(
+                    `SELECT s.id, s.classId
+                     FROM guardian_students gs
+                     JOIN students s ON s.id = gs.studentId
+                     WHERE gs.guardianId = ?`,
+                    [gRows[0].id]
+                )
+                linkedStudentIds = wards.map((w) => String(w.id))
+                wardClassIds = [...new Set(wards.filter((w) => w.classId).map((w) => String(w.classId)))]
             }
         }
 
         req.user = user
         req.auth = {
-            id: user._id,
+            id: String(user.id),
             profileId,
             classId,
             linkedStudentIds,
@@ -77,24 +90,21 @@ export const protect = async (req, res, next) => {
             firstName: user.firstName,
             lastName: user.lastName,
             photo: "",
-            role: user.role
+            role: user.role,
         }
         next()
-    } catch (error) {
+    } catch {
         return res.status(401).json({ success: false, error: true, message: "Unauthorized: invalid or expired token" })
     }
 }
 
-/**
- * Restricts route access to users matching one of the allowed roles.
- */
 export const authorize = (...roles) => {
     return (req, res, next) => {
         if (!req.auth || !roles.includes(req.auth.role)) {
             return res.status(403).json({
                 success: false,
                 error: true,
-                message: `Forbidden: requires role ${roles.join(" or ")}`
+                message: `Forbidden: requires role ${roles.join(" or ")}`,
             })
         }
         next()

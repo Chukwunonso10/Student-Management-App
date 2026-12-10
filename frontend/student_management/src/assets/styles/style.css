@@ -2367,3 +2367,34 @@ body {
   max-height: 92vh;
   overflow-y: auto;
 }
+
+
+.live-feed-list {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.live-feed-item {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 11px 12px;
+  border-radius: 10px;
+  border: 1px solid var(--border);
+  background: var(--bg);
+}
+
+.live-feed-item > div {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 4px;
+  min-width: 0;
+}
+
+.live-feed-item strong {
+  font-size: 0.88rem;
+  color: var(--text);
+}

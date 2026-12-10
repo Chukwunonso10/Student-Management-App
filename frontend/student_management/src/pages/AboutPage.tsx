@@ -1,6 +1,7 @@
+import { useEffect, useState } from "react"
 import { Link } from "react-router-dom"
 import { ArrowRight, Award, Compass, HeartHandshake, Lightbulb, ShieldCheck, Users } from "lucide-react"
-import type { AuthUser } from "../api/client"
+import { getPublicOverview, type AuthUser, type PublicOverviewResponse } from "../api/client"
 import { PublicShell } from "../components/PublicShell"
 
 interface PageProps {
@@ -25,18 +26,42 @@ const values = [
     icon: ShieldCheck,
     tone: "emerald",
     title: "Accountable Progress",
-    desc: "Continuous assessments and clear examination records keep students and educators aligned.",
+    desc: "Continuous assessments and clear examination records keep students, guardians, and staff aligned.",
   },
 ]
 
-const milestones = [
-  { metric: "12 Grades", label: "Foundation to Senior College" },
-  { metric: "3 Portals", label: "Admin, Teacher & Student Access" },
-  { metric: "100%", label: "Digital Enrollment & Transcripts" },
-  { metric: "24/7", label: "Online Academic Record Access" },
-]
-
 export function AboutPage({ user, backendStatus }: PageProps) {
+  const [summary, setSummary] = useState<PublicOverviewResponse | null>(null)
+
+  useEffect(() => {
+    async function loadSummary() {
+      try {
+        const res = await getPublicOverview()
+        setSummary(res)
+      } catch {
+        setSummary(null)
+      }
+    }
+
+    loadSummary()
+  }, [])
+
+  const stats = summary?.stats || {
+    studentCount: 0,
+    teacherCount: 0,
+    classCount: 0,
+    subjectCount: 0,
+    courseCount: 0,
+    eventCount: 0,
+  }
+
+  const milestones = [
+    { metric: `${stats.classCount}`, label: "Active Classes in Database" },
+    { metric: `${stats.teacherCount}`, label: "Registered Teachers" },
+    { metric: `${stats.studentCount}`, label: "Enrolled Students" },
+    { metric: `${stats.courseCount}`, label: "Active Courses" },
+  ]
+
   return (
     <PublicShell user={user} backendStatus={backendStatus} darkHeader>
       <section className="page-banner-hero">
@@ -47,7 +72,7 @@ export function AboutPage({ user, backendStatus }: PageProps) {
           <h1>Shaping confident scholars through clarity, mentorship &amp; modern tools.</h1>
           <p>
             Scholaris Academy combines high academic standards with a unified digital school
-            portal—connecting administrators, teachers, and students around shared outcomes.
+            portal—connecting administrators, teachers, guardians, and students in real time.
           </p>
         </div>
       </section>
@@ -68,8 +93,8 @@ export function AboutPage({ user, backendStatus }: PageProps) {
             <h2>Built for modern teaching and transparent student growth</h2>
             <p>
               Our educators focus on personalized instruction rather than paperwork. By centralizing
-              class rosters, subject assignments, and examination grading inside Scholaris, staff
-              can spot learners who need support early and celebrate top achievement immediately.
+              class rosters, subject assignments, attendance, and examination grading inside Scholaris,
+              staff and families stay aligned on live database records.
             </p>
             <div className="hero-actions">
               <Link to="/programs" className="btn btn-primary">
@@ -93,7 +118,7 @@ export function AboutPage({ user, backendStatus }: PageProps) {
               <Users size={22} />
               <div>
                 <strong>Connected Classrooms</strong>
-                <span>Lead teachers, subject specialists, and cohorts linked cleanly in one place.</span>
+                <span>Students, teachers, guardians, and courses linked cleanly in MongoDB.</span>
               </div>
             </div>
           </div>

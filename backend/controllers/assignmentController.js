@@ -1,54 +1,68 @@
-import { Assignment } from "../model/assignmentModel.js"
+import { query } from "../config/db.js"
 
 const serializeAssignment = (a) => ({
-    id: a._id,
+    id: String(a.id),
     name: a.name || a.title,
     title: a.title,
     type: a.type,
-    score: a.score,
+    score: Number(a.score),
     submissionType: a.submissionType,
     allowedFileType: a.allowedFileType,
-    class: a.class ? { id: a.class._id, className: a.class.className, classCode: a.class.classCode } : null,
-    subject: a.subject ? { id: a.subject._id, name: a.subject.name, code: a.subject.code } : null,
+    class: a.classId ? { id: String(a.classId), className: a.className, classCode: a.classCode } : null,
+    subject: a.subjectId ? { id: String(a.subjectId), name: a.subjectName, code: a.subjectCode } : null,
     dueDate: a.dueDate,
     instructions: a.instructions || "",
     createdAt: a.createdAt,
 })
 
+const ASSIGNMENT_SELECT = `
+    SELECT a.id, a.name, a.title, a.type, a.score, a.submissionType, a.allowedFileType,
+           a.classId, a.subjectId, a.dueDate, a.instructions, a.createdAt,
+           c.className, c.classCode,
+           sub.name AS subjectName, sub.code AS subjectCode
+    FROM assignments a
+    LEFT JOIN classes c ON c.id = a.classId
+    LEFT JOIN subjects sub ON sub.id = a.subjectId
+`
+
 export const getAssignments = async (req, res, next) => {
     try {
         const { classId = "", type = "", search = "" } = req.query
-        const filter = { isActive: true }
+        const where = ["a.isActive = 1"]
+        const params = []
 
         if (req.auth?.role === "Student") {
             if (!req.auth.classId) {
                 return res.status(200).json({ success: true, count: 0, assignments: [] })
             }
-            filter.class = req.auth.classId
+            where.push("a.classId = ?")
+            params.push(req.auth.classId)
         } else if (classId && classId !== "all") {
-            filter.class = classId
+            where.push("a.classId = ?")
+            params.push(classId)
         }
-        if (type && type !== "all") filter.type = type
 
-        const assignments = await Assignment.find(filter)
-            .populate("class", "className classCode")
-            .populate("subject", "name code")
-            .sort({ dueDate: 1, createdAt: -1 })
+        if (type && type !== "all") {
+            where.push("a.type = ?")
+            params.push(type)
+        }
 
-        const searchTerm = String(search).trim().toLowerCase()
-        const filtered = assignments.filter((a) => {
-            if (!searchTerm) return true
-            return (
-                a.title.toLowerCase().includes(searchTerm) ||
-                (a.name || "").toLowerCase().includes(searchTerm) ||
-                (a.subject?.name || "").toLowerCase().includes(searchTerm)
-            )
-        })
+        const searchTerm = String(search).trim()
+        if (searchTerm) {
+            const like = `%${searchTerm}%`
+            where.push("(a.title LIKE ? OR COALESCE(a.name, '') LIKE ? OR COALESCE(sub.name, '') LIKE ?)")
+            params.push(like, like, like)
+        }
+
+        const rows = await query(
+            `${ASSIGNMENT_SELECT} WHERE ${where.join(" AND ")} ORDER BY COALESCE(a.dueDate, '9999-12-31') ASC, a.createdAt DESC`,
+            params
+        )
 
         return res.status(200).json({
             success: true,
-            count: filtered.length,
-            assignments: filtered.map(serializeAssignment),
+            count: rows.length,
+            assignments: rows.map(serializeAssignment),
         })
     } catch (error) {
         next(error)
@@ -78,27 +92,29 @@ export const createAssignment = async (req, res, next) => {
         }
 
         const shortName = title.trim().slice(0, 30)
-        const created = await Assignment.create({
-            name: shortName,
-            title: title.trim(),
-            type,
-            score: Number(score) || 100,
-            submissionType,
-            allowedFileType,
-            ...(classId && { class: classId }),
-            ...(subjectId && { subject: subjectId }),
-            ...(dueDate && { dueDate: new Date(dueDate) }),
-            instructions: String(instructions).trim(),
-        })
+        const insertRes = await query(
+            `INSERT INTO assignments (name, title, type, score, submissionType, allowedFileType, classId, subjectId, dueDate, instructions)
+             VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+            [
+                shortName,
+                title.trim(),
+                type,
+                Number(score) || 100,
+                submissionType,
+                allowedFileType,
+                classId || null,
+                subjectId || null,
+                dueDate ? dueDate.slice(0, 10) : null,
+                String(instructions).trim(),
+            ]
+        )
 
-        const populated = await Assignment.findById(created._id)
-            .populate("class", "className classCode")
-            .populate("subject", "name code")
+        const rows = await query(`${ASSIGNMENT_SELECT} WHERE a.id = ? LIMIT 1`, [insertRes.insertId])
 
         return res.status(201).json({
             success: true,
             message: "Assignment created successfully",
-            assignment: serializeAssignment(populated),
+            assignment: serializeAssignment(rows[0]),
         })
     } catch (error) {
         next(error)

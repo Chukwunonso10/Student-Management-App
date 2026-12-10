@@ -7,10 +7,15 @@ import {
     getAddresses,
     getAnnouncements,
     getEvents,
+    getPublicOverview,
+    submitContactInquiry,
 } from "../controllers/campusController.js"
 import { authorize, protect } from "../middleware/authMiddleware.js"
 
 const router = express.Router()
+
+router.get("/public/overview", getPublicOverview)
+router.post("/public/contact", submitContactInquiry)
 
 router.get("/announcements", protect, getAnnouncements)
 router.post("/announcements", protect, authorize("Admin", "Teacher"), createAnnouncement)

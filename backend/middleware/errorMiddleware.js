@@ -8,18 +8,17 @@ export const errorHandler = (error, req, res, next) => {
     let statusCode = error.statusCode || (res.statusCode === 200 ? 500 : res.statusCode)
     let message = error.message
 
-    if (error.name === "ValidationError") {
-        statusCode = 400
-        message = Object.values(error.errors)
-            .map((e) => e.message)
-            .join(", ")
-    } else if (error.name === "CastError") {
-        statusCode = 400
-        message = "Invalid record identifier"
-    } else if (error.code === 11000) {
+    if (error.code === "ER_DUP_ENTRY") {
         statusCode = 409
-        const duplicateField = Object.keys(error.keyPattern || {})[0] || "record"
-        message = `A record with this ${duplicateField} already exists`
+        message = "A record with that unique value already exists"
+    } else if (
+        error.code === "ER_NO_REFERENCED_ROW_2" ||
+        error.code === "ER_BAD_NULL_ERROR" ||
+        error.code === "ER_DATA_TOO_LONG" ||
+        error.code === "ER_TRUNCATED_WRONG_VALUE" ||
+        error.code === "ER_TRUNCATED_WRONG_VALUE_FOR_FIELD"
+    ) {
+        statusCode = 400
     }
 
     res.status(statusCode).json({

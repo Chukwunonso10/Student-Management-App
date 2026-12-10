@@ -158,6 +158,23 @@ export interface EventItem {
   classes: { id: string; className: string; classCode: string }[]
 }
 
+export interface PublicOverviewResponse {
+  success: boolean
+  stats: {
+    studentCount: number
+    teacherCount: number
+    classCount: number
+    subjectCount: number
+    courseCount: number
+    eventCount: number
+  }
+  courses: { id: string; courseName: string; courseCode: string; courseType: string }[]
+  classes: { id: string; className: string; classCode: string; academicYear: string; grade: number | null }[]
+  events: EventItem[]
+  announcements: AnnouncementItem[]
+  addresses: { id: string; street: string; location: string }[]
+}
+
 export interface ResultItem {
   id: string
   examTitle: string

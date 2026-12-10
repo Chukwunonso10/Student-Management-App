@@ -1,5 +1,5 @@
-import Admin from "./model/AdminModel.js"
 import bcrypt from "bcryptjs"
+import { query } from "./config/db.js"
 
 const adminUser = {
     firstName: "General",
@@ -9,16 +9,17 @@ const adminUser = {
     password: "generals",
 }
 
- export const seed = async (req, res)=>{
-    const existingAdmin = await Admin.findOne({email: adminUser.email})
-    if(existingAdmin){
-        // console.log("Admin user already exists")
-        return existingAdmin
+export const seed = async () => {
+    const existing = await query("SELECT id, email FROM admins WHERE LOWER(email) = LOWER(?) LIMIT 1", [
+        adminUser.email,
+    ])
+    if (existing.length > 0) {
+        return existing[0]
     }
 
     const hashedPassword = await bcrypt.hash(adminUser.password, 12)
-
-    const Admins = await Admin.create({
-        ...adminUser, password: hashedPassword
-    })
- }
+    await query(
+        "INSERT INTO admins (firstName, lastName, email, photo, password) VALUES (?, ?, ?, ?, ?)",
+        [adminUser.firstName, adminUser.lastName, adminUser.email, adminUser.photo, hashedPassword]
+    )
+}

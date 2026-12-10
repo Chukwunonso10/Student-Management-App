@@ -1,6 +1,6 @@
-import { useState } from "react"
-import { Calendar, Cpu, Music, Sparkles, Trophy, Users } from "lucide-react"
-import type { AuthUser } from "../api/client"
+import { useEffect, useState } from "react"
+import { Calendar, MapPin, Megaphone, Sparkles } from "lucide-react"
+import { getPublicOverview, type AnnouncementItem, type AuthUser, type EventItem } from "../api/client"
 import { PublicShell } from "../components/PublicShell"
 
 interface PageProps {
@@ -8,74 +8,34 @@ interface PageProps {
   backendStatus: "checking" | "online" | "offline"
 }
 
-type Category = "All" | "STEM & Clubs" | "Sports" | "Arts & Leadership"
-
-const activitiesList = [
-  {
-    title: "Robotics & Coding Club",
-    category: "STEM & Clubs" as const,
-    schedule: "Tuesdays · 3:30 PM",
-    location: "Innovation Lab",
-    desc: "Build autonomous robots, learn Python & web engineering, and compete in regional hackathons.",
-    icon: Cpu,
-    tone: "blue",
-  },
-  {
-    title: "Track, Football & Athletics",
-    category: "Sports" as const,
-    schedule: "Mon & Thu · 4:00 PM",
-    location: "Main Sports Complex",
-    desc: "Inter-house tournaments, team conditioning, and sportsmanship coaching across all grades.",
-    icon: Trophy,
-    tone: "amber",
-  },
-  {
-    title: "Debate & Student Council",
-    category: "Arts & Leadership" as const,
-    schedule: "Wednesdays · 3:15 PM",
-    location: "Auditorium Hall",
-    desc: "Public speaking, Model UN preparation, and student-led campus initiatives.",
-    icon: Users,
-    tone: "emerald",
-  },
-  {
-    title: "Choir, Drama & Visual Arts",
-    category: "Arts & Leadership" as const,
-    schedule: "Fridays · 2:30 PM",
-    location: "Creative Studio",
-    desc: "Annual stage showcases, digital design workshops, and ensemble music rehearsals.",
-    icon: Music,
-    tone: "blue",
-  },
-  {
-    title: "Science Olympiad Prep",
-    category: "STEM & Clubs" as const,
-    schedule: "Thursdays · 3:30 PM",
-    location: "Chemistry & Physics Wing",
-    desc: "Hands-on lab challenges and problem-solving sessions led by senior science faculty.",
-    icon: Sparkles,
-    tone: "amber",
-  },
-  {
-    title: "Basketball & Table Tennis",
-    category: "Sports" as const,
-    schedule: "Wed & Fri · 4:00 PM",
-    location: "Indoor Court",
-    desc: "Skill drills and friendly fixtures promoting fitness, teamwork, and focus.",
-    icon: Trophy,
-    tone: "emerald",
-  },
-]
-
-const categories: Category[] = ["All", "STEM & Clubs", "Sports", "Arts & Leadership"]
+type Category = "All" | "Events" | "Announcements"
 
 export function ActivitiesPage({ user, backendStatus }: PageProps) {
   const [selected, setSelected] = useState<Category>("All")
+  const [events, setEvents] = useState<EventItem[]>([])
+  const [announcements, setAnnouncements] = useState<AnnouncementItem[]>([])
+  const [loading, setLoading] = useState(true)
 
-  const visible =
-    selected === "All"
-      ? activitiesList
-      : activitiesList.filter((item) => item.category === selected)
+  useEffect(() => {
+    async function loadActivities() {
+      try {
+        const res = await getPublicOverview()
+        setEvents(res.events || [])
+        setAnnouncements(res.announcements || [])
+      } catch {
+        setEvents([])
+        setAnnouncements([])
+      } finally {
+        setLoading(false)
+      }
+    }
+
+    loadActivities()
+  }, [])
+
+  const showEvents = selected === "All" || selected === "Events"
+  const showNotices = selected === "All" || selected === "Announcements"
+  const visibleCount = (showEvents ? events.length : 0) + (showNotices ? announcements.length : 0)
 
   return (
     <PublicShell user={user} backendStatus={backendStatus} darkHeader>
@@ -84,10 +44,10 @@ export function ActivitiesPage({ user, backendStatus }: PageProps) {
           <span className="hero-eyebrow">
             <Sparkles size={14} /> Campus Life &amp; Activities
           </span>
-          <h1>Co-curricular clubs, athletics, and leadership beyond the classroom.</h1>
+          <h1>Live school events and public announcements from our database.</h1>
           <p>
-            Students thrive when academic rigor is balanced with robotics, creative arts, debate,
-            and competitive sports.
+            Every event and public notice posted by administrators or teachers in the portal appears
+            here automatically.
           </p>
         </div>
       </section>
@@ -95,7 +55,7 @@ export function ActivitiesPage({ user, backendStatus }: PageProps) {
       <section className="landing-section">
         <div className="activities-filter">
           <div className="chip-group">
-            {categories.map((cat) => (
+            {(["All", "Events", "Announcements"] as Category[]).map((cat) => (
               <button
                 key={cat}
                 type="button"
@@ -107,31 +67,61 @@ export function ActivitiesPage({ user, backendStatus }: PageProps) {
             ))}
           </div>
           <span className="records-count">
-            Showing <strong>{visible.length}</strong> activities
+            Showing <strong>{visibleCount}</strong> {visibleCount === 1 ? "item" : "items"}
           </span>
         </div>
 
-        <div className="landing-cards">
-          {visible.map((act) => {
-            const Icon = act.icon
-            return (
-              <article key={act.title} className="landing-card">
-                <div className="activity-top">
-                  <div className={`landing-card-icon ${act.tone}`}>
-                    <Icon size={20} />
+        {loading ? (
+          <div className="panel">Loading events and notices from database...</div>
+        ) : visibleCount === 0 ? (
+          <div className="panel empty-state">
+            <Calendar size={28} />
+            <strong>No events or announcements published yet</strong>
+            <span>Events and notices created inside the portal will show here live.</span>
+          </div>
+        ) : (
+          <div className="landing-cards">
+            {showEvents &&
+              events.map((ev) => (
+                <article key={ev.id} className="landing-card">
+                  <div className="activity-top">
+                    <div className="landing-card-icon blue">
+                      <Calendar size={20} />
+                    </div>
+                    <span className="code-tag">Event</span>
                   </div>
-                  <span className="code-tag">{act.category}</span>
-                </div>
-                <h3>{act.title}</h3>
-                <p>{act.desc}</p>
-                <div className="activity-meta">
-                  <span><Calendar size={13} /> {act.schedule}</span>
-                  <span>{act.location}</span>
-                </div>
-              </article>
-            )
-          })}
-        </div>
+                  <h3>{ev.title}</h3>
+                  <p>{ev.description || "Scheduled campus event."}</p>
+                  <div className="activity-meta">
+                    <span>
+                      <Calendar size={13} /> {new Date(ev.startDate).toLocaleDateString()} · {ev.startTime}
+                    </span>
+                    <span className="inline-icon-text">
+                      <MapPin size={13} /> {ev.location || "Campus"}
+                    </span>
+                  </div>
+                </article>
+              ))}
+
+            {showNotices &&
+              announcements.map((ann) => (
+                <article key={ann.id} className="landing-card">
+                  <div className="activity-top">
+                    <div className="landing-card-icon amber">
+                      <Megaphone size={20} />
+                    </div>
+                    <span className="code-tag">{ann.category}</span>
+                  </div>
+                  <h3>{ann.title}</h3>
+                  <p>{ann.description}</p>
+                  <div className="activity-meta">
+                    <span>Posted {new Date(ann.createdAt).toLocaleDateString()}</span>
+                    <span>Audience: {ann.targetAudience}</span>
+                  </div>
+                </article>
+              ))}
+          </div>
+        )}
       </section>
     </PublicShell>
   )

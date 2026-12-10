@@ -1,82 +1,91 @@
 import bcrypt from "bcryptjs"
-import User from "../model/userModel.js"
-import { Student } from "../model/studentModel.js"
-import { Class } from "../model/classModel.js"
-import { Enrollment } from "../model/enrollmentModel.js"
+import { getPool, query } from "../config/db.js"
+import { findEmailConflict } from "../helper.js"
 
-const serializeStudent = (student) => ({
-    id: student._id,
-    userId: student.user?._id || null,
-    firstName: student.user?.firstName || "",
-    lastName: student.user?.lastName || "",
-    email: student.user?.email || "",
-    gender: student.user?.gender || "Others",
-    isActive: student.user?.isActive ?? true,
-    photo: student.photo || "",
-    emergencyContacts: student.emergencyContacts || "",
-    class: student.class
+const serializeStudentRow = (row) => ({
+    id: String(row.id),
+    userId: row.userId ? String(row.userId) : null,
+    firstName: row.firstName || "",
+    lastName: row.lastName || "",
+    email: row.email || "",
+    gender: row.gender || "Others",
+    isActive: Boolean(row.isActive),
+    photo: row.photo || "",
+    emergencyContacts: row.emergencyContacts || "",
+    class: row.classId
         ? {
-              id: student.class._id,
-              className: student.class.className,
-              classCode: student.class.classCode,
-              academicYear: student.class.academicYear,
+              id: String(row.classId),
+              className: row.className,
+              classCode: row.classCode,
+              academicYear: row.academicYear,
           }
         : null,
-    createdAt: student.createdAt,
+    createdAt: row.createdAt,
 })
 
-/**
- * List students with optional search (name/email), classId, and status filtering.
- */
+const STUDENT_SELECT = `
+    SELECT s.id, s.userId, s.photo, s.emergencyContacts, s.classId, s.createdAt,
+           u.firstName, u.lastName, u.email, u.gender, u.isActive, u.isDeleted,
+           c.className, c.classCode, c.academicYear
+    FROM students s
+    JOIN users u ON u.id = s.userId
+    LEFT JOIN classes c ON c.id = s.classId
+`
+
 export const getStudents = async (req, res, next) => {
     try {
         const { search = "", classId = "", status = "" } = req.query
-        const filter = {}
+        const where = ["u.isDeleted = 0"]
+        const params = []
 
         if (req.auth?.role === "Guardian") {
-            filter._id = { $in: req.auth.linkedStudentIds || [] }
+            const linkedIds = req.auth.linkedStudentIds || []
+            if (linkedIds.length === 0) {
+                return res.status(200).json({ success: true, count: 0, students: [] })
+            }
+            const placeholders = linkedIds.map(() => "?").join(",")
+            where.push(`s.id IN (${placeholders})`)
+            params.push(...linkedIds)
         }
 
         if (classId && classId !== "all") {
-            filter.class = classId
+            where.push("s.classId = ?")
+            params.push(classId)
         }
 
-        const students = await Student.find(filter)
-            .populate("user", "firstName lastName email gender isActive isDeleted")
-            .populate("class", "className classCode academicYear")
-            .sort({ createdAt: -1 })
+        if (status === "active") where.push("u.isActive = 1")
+        if (status === "inactive") where.push("u.isActive = 0")
 
-        const searchTerm = String(search).trim().toLowerCase()
+        const searchTerm = String(search).trim()
+        if (searchTerm) {
+            const like = `%${searchTerm}%`
+            where.push(
+                "(CONCAT(u.firstName, ' ', u.lastName) LIKE ? OR u.email LIKE ? OR CAST(s.id AS CHAR) LIKE ? OR COALESCE(c.className, '') LIKE ?)"
+            )
+            params.push(like, like, like, like)
+        }
 
-        const filtered = students.filter((s) => {
-            if (!s.user || s.user.isDeleted) return false
-            if (status === "active" && !s.user.isActive) return false
-            if (status === "inactive" && s.user.isActive) return false
-            if (!searchTerm) return true
-
-            const fullName = `${s.user.firstName} ${s.user.lastName}`.toLowerCase()
-            const emailMatch = s.user.email.toLowerCase().includes(searchTerm)
-            const idMatch = String(s._id).toLowerCase().includes(searchTerm)
-            const classMatch = s.class?.className?.toLowerCase().includes(searchTerm)
-            return fullName.includes(searchTerm) || emailMatch || idMatch || Boolean(classMatch)
-        })
+        const rows = await query(
+            `${STUDENT_SELECT} WHERE ${where.join(" AND ")} ORDER BY s.createdAt DESC`,
+            params
+        )
 
         return res.status(200).json({
             success: true,
-            count: filtered.length,
-            students: filtered.map(serializeStudent),
+            count: rows.length,
+            students: rows.map(serializeStudentRow),
         })
     } catch (error) {
         next(error)
     }
 }
 
-/**
- * Create a new student account + profile, and optionally enroll into a class.
- */
 export const createStudent = async (req, res, next) => {
+    const conn = await getPool().getConnection()
     try {
-        const { firstName, lastName, email, password, gender, emergencyContacts, classId } = req.body || {}
+        const { firstName, lastName, email, password, gender = "Others", emergencyContacts = "", classId } =
+            req.body || {}
+
         if (!firstName?.trim() || !lastName?.trim() || !email?.trim() || !password) {
             return res.status(400).json({
                 success: false,
@@ -93,65 +102,62 @@ export const createStudent = async (req, res, next) => {
         }
 
         const normalizedEmail = email.trim().toLowerCase()
-        const existing = await User.findOne({ email: normalizedEmail })
-        if (existing) {
+        const conflictMessage = await findEmailConflict(normalizedEmail)
+        if (conflictMessage) {
             return res.status(409).json({
                 success: false,
                 error: true,
-                message: "A user with this email already exists",
+                message: conflictMessage,
             })
         }
 
         let targetClass = null
         if (classId) {
-            targetClass = await Class.findById(classId)
-            if (!targetClass) {
+            const classRows = await query("SELECT id, academicYear FROM classes WHERE id = ? LIMIT 1", [classId])
+            if (classRows.length === 0) {
                 return res.status(404).json({ success: false, error: true, message: "Selected class not found" })
             }
+            targetClass = classRows[0]
         }
 
         const hashedPassword = await bcrypt.hash(password, 12)
-        const user = await User.create({
-            firstName: firstName.trim(),
-            lastName: lastName.trim(),
-            email: normalizedEmail,
-            password: hashedPassword,
-            role: "Student",
-            ...(gender && { gender }),
-        })
 
-        const student = await Student.create({
-            user: user._id,
-            emergencyContacts: emergencyContacts?.trim() || "",
-            ...(targetClass && { class: targetClass._id }),
-        })
+        await conn.beginTransaction()
+        const [userResult] = await conn.execute(
+            "INSERT INTO users (firstName, lastName, email, password, role, gender) VALUES (?, ?, ?, ?, 'Student', ?)",
+            [firstName.trim(), lastName.trim(), normalizedEmail, hashedPassword, gender]
+        )
+
+        const [stuResult] = await conn.execute(
+            "INSERT INTO students (userId, emergencyContacts, classId) VALUES (?, ?, ?)",
+            [userResult.insertId, emergencyContacts.trim(), targetClass ? targetClass.id : null]
+        )
 
         if (targetClass) {
-            await Class.findByIdAndUpdate(targetClass._id, { $addToSet: { students: student._id } })
-            await Enrollment.findOneAndUpdate(
-                { student: student._id, class: targetClass._id },
-                { academicYear: targetClass.academicYear, status: "Active" },
-                { upsert: true, new: true }
+            await conn.execute(
+                `INSERT INTO enrollments (studentId, classId, academicYear, status)
+                 VALUES (?, ?, ?, 'Active')
+                 ON DUPLICATE KEY UPDATE academicYear = VALUES(academicYear), status = 'Active'`,
+                [stuResult.insertId, targetClass.id, targetClass.academicYear]
             )
         }
+        await conn.commit()
 
-        const populated = await Student.findById(student._id)
-            .populate("user", "firstName lastName email gender isActive")
-            .populate("class", "className classCode academicYear")
+        const createdRows = await query(`${STUDENT_SELECT} WHERE s.id = ? LIMIT 1`, [stuResult.insertId])
 
         return res.status(201).json({
             success: true,
             message: "Student created successfully",
-            student: serializeStudent(populated),
+            student: serializeStudentRow(createdRows[0]),
         })
     } catch (error) {
+        await conn.rollback().catch(() => {})
         next(error)
+    } finally {
+        conn.release()
     }
 }
 
-/**
- * Assign or reassign a student to a class and record their enrollment.
- */
 export const assignStudentClass = async (req, res, next) => {
     try {
         const { id } = req.params
@@ -161,40 +167,33 @@ export const assignStudentClass = async (req, res, next) => {
             return res.status(400).json({ success: false, error: true, message: "classId is required" })
         }
 
-        const [student, targetClass] = await Promise.all([
-            Student.findById(id),
-            Class.findById(classId),
+        const [stuRows, classRows] = await Promise.all([
+            query("SELECT id FROM students WHERE id = ? LIMIT 1", [id]),
+            query("SELECT id, className, academicYear FROM classes WHERE id = ? LIMIT 1", [classId]),
         ])
 
-        if (!student) {
+        if (stuRows.length === 0) {
             return res.status(404).json({ success: false, error: true, message: "Student not found" })
         }
-        if (!targetClass) {
+        if (classRows.length === 0) {
             return res.status(404).json({ success: false, error: true, message: "Class not found" })
         }
 
-        if (student.class && String(student.class) !== String(targetClass._id)) {
-            await Class.findByIdAndUpdate(student.class, { $pull: { students: student._id } })
-        }
-
-        student.class = targetClass._id
-        await student.save()
-
-        await Class.findByIdAndUpdate(targetClass._id, { $addToSet: { students: student._id } })
-        await Enrollment.findOneAndUpdate(
-            { student: student._id, class: targetClass._id },
-            { academicYear: targetClass.academicYear, status: "Active" },
-            { upsert: true, new: true }
+        const targetClass = classRows[0]
+        await query("UPDATE students SET classId = ? WHERE id = ?", [targetClass.id, id])
+        await query(
+            `INSERT INTO enrollments (studentId, classId, academicYear, status)
+             VALUES (?, ?, ?, 'Active')
+             ON DUPLICATE KEY UPDATE academicYear = VALUES(academicYear), status = 'Active'`,
+            [id, targetClass.id, targetClass.academicYear]
         )
 
-        const populated = await Student.findById(student._id)
-            .populate("user", "firstName lastName email gender isActive")
-            .populate("class", "className classCode academicYear")
+        const updatedRows = await query(`${STUDENT_SELECT} WHERE s.id = ? LIMIT 1`, [id])
 
         return res.status(200).json({
             success: true,
             message: `Assigned student to ${targetClass.className}`,
-            student: serializeStudent(populated),
+            student: serializeStudentRow(updatedRows[0]),
         })
     } catch (error) {
         next(error)

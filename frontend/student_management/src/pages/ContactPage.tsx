@@ -1,6 +1,6 @@
-import React, { useState } from "react"
-import { Clock, Mail, MapPin, Phone, Send } from "lucide-react"
-import type { AuthUser } from "../api/client"
+import React, { useEffect, useState } from "react"
+import { Mail, MapPin, Send } from "lucide-react"
+import { getPublicOverview, submitContactInquiry, type AuthUser } from "../api/client"
 import { PublicShell } from "../components/PublicShell"
 
 interface PageProps {
@@ -9,20 +9,49 @@ interface PageProps {
 }
 
 export function ContactPage({ user, backendStatus }: PageProps) {
+  const [addresses, setAddresses] = useState<{ id: string; street: string; location: string }[]>([])
   const [form, setForm] = useState({ name: "", email: "", subject: "Admissions Inquiry", message: "" })
   const [error, setError] = useState("")
-  const [submitted, setSubmitted] = useState(false)
+  const [successMsg, setSuccessMsg] = useState("")
+  const [submitting, setSubmitting] = useState(false)
 
-  function handleSubmit(e: React.FormEvent) {
+  useEffect(() => {
+    async function loadAddresses() {
+      try {
+        const res = await getPublicOverview()
+        setAddresses(res.addresses || [])
+      } catch {
+        setAddresses([])
+      }
+    }
+
+    loadAddresses()
+  }, [])
+
+  async function handleSubmit(e: React.FormEvent) {
     e.preventDefault()
     setError("")
-    setSubmitted(false)
+    setSuccessMsg("")
     if (!form.name.trim() || !form.email.trim() || !form.message.trim()) {
       setError("Please fill in your name, email address, and message.")
       return
     }
-    setSubmitted(true)
-    setForm({ name: "", email: "", subject: "Admissions Inquiry", message: "" })
+
+    try {
+      setSubmitting(true)
+      const res = await submitContactInquiry({
+        name: form.name.trim(),
+        email: form.email.trim(),
+        subject: form.subject,
+        message: form.message.trim(),
+      })
+      setSuccessMsg(res.message || "Your inquiry has been saved.")
+      setForm({ name: "", email: "", subject: "Admissions Inquiry", message: "" })
+    } catch (err) {
+      setError(err instanceof Error ? err.message : "Could not submit message")
+    } finally {
+      setSubmitting(false)
+    }
   }
 
   return (
@@ -34,7 +63,7 @@ export function ContactPage({ user, backendStatus }: PageProps) {
           </span>
           <h1>Questions about admissions, academics, or portal access?</h1>
           <p>
-            Reach our school administration office directly or send a message using the form below.
+            Send us an inquiry below and it will be recorded directly in our database.
           </p>
         </div>
       </section>
@@ -42,41 +71,35 @@ export function ContactPage({ user, backendStatus }: PageProps) {
       <section className="landing-section">
         <div className="contact-grid">
           <div className="contact-info-stack">
-            <div className="landing-card">
-              <div className="landing-card-icon blue">
-                <MapPin size={20} />
+            {addresses.length === 0 ? (
+              <div className="landing-card">
+                <div className="landing-card-icon blue">
+                  <MapPin size={20} />
+                </div>
+                <h3>Campus Locations</h3>
+                <p>No campus addresses have been added to the database yet.</p>
               </div>
-              <h3>Main Campus</h3>
-              <p>14 Scholaris Avenue, Academic District</p>
-            </div>
-            <div className="landing-card">
-              <div className="landing-card-icon amber">
-                <Phone size={20} />
-              </div>
-              <h3>Phone &amp; Admissions</h3>
-              <p>+233 (0) 30 555 0194 · Mon–Fri</p>
-            </div>
-            <div className="landing-card">
-              <div className="landing-card-icon emerald">
-                <Clock size={20} />
-              </div>
-              <h3>Office Hours</h3>
-              <p>Monday – Friday, 8:00 AM – 4:30 PM</p>
-            </div>
+            ) : (
+              addresses.map((addr) => (
+                <div key={addr.id} className="landing-card">
+                  <div className="landing-card-icon blue">
+                    <MapPin size={20} />
+                  </div>
+                  <h3>{addr.location}</h3>
+                  <p>{addr.street}</p>
+                </div>
+              ))
+            )}
           </div>
 
           <form onSubmit={handleSubmit} className="panel modal-form contact-form" noValidate>
             <div>
               <h2>Send us a message</h2>
-              <p className="muted-sub">Our team typically responds within one school day.</p>
+              <p className="muted-sub">Messages are saved directly in our inquiry database.</p>
             </div>
 
             {error && <div className="alert error">{error}</div>}
-            {submitted && (
-              <div className="alert info">
-                Thank you! Your inquiry has been received by the Scholaris administration desk.
-              </div>
-            )}
+            {successMsg && <div className="alert info">{successMsg}</div>}
 
             <div className="two-col">
               <label className="field">
@@ -123,8 +146,8 @@ export function ContactPage({ user, backendStatus }: PageProps) {
             </label>
 
             <div>
-              <button type="submit" className="btn btn-primary">
-                <Send size={15} /> Send Message
+              <button type="submit" className="btn btn-primary" disabled={submitting}>
+                <Send size={15} /> {submitting ? "Sending..." : "Send Message"}
               </button>
             </div>
           </form>

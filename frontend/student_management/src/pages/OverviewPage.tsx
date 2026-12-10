@@ -1,40 +1,19 @@
 import { useEffect, useState } from "react"
 import { Link } from "react-router-dom"
-import { ArrowRight, Award, BookOpen, Calendar, GraduationCap, Users } from "lucide-react"
-import { getClasses, getOverview, type AuthUser, type ClassItem, type OverviewResponse } from "../api/client"
-
-const weeklyTimetable = [
-  {
-    time: "08:30",
-    slots: [
-      { name: "Mathematics", tone: "blue" },
-      { name: "English", tone: "indigo" },
-      { name: "Mathematics", tone: "blue" },
-      { name: "Physics", tone: "amber" },
-      { name: "Chemistry", tone: "emerald" },
-    ],
-  },
-  {
-    time: "10:00",
-    slots: [
-      { name: "Biology", tone: "emerald" },
-      { name: "History", tone: "rose" },
-      { name: "Computing", tone: "indigo" },
-      { name: "Mathematics", tone: "blue" },
-      { name: "English", tone: "indigo" },
-    ],
-  },
-  {
-    time: "12:00",
-    slots: [
-      { name: "Physics", tone: "amber" },
-      { name: "Chemistry", tone: "emerald" },
-      { name: "English", tone: "indigo" },
-      { name: "Geography", tone: "rose" },
-      { name: "Seminar", tone: "amber" },
-    ],
-  },
-]
+import { ArrowRight, Award, BookOpen, Calendar, GraduationCap, Megaphone, Users } from "lucide-react"
+import {
+  getAnnouncements,
+  getClasses,
+  getEvents,
+  getExams,
+  getOverview,
+  type AnnouncementItem,
+  type AuthUser,
+  type ClassItem,
+  type EventItem,
+  type ExamItem,
+  type OverviewResponse,
+} from "../api/client"
 
 function getGreeting() {
   const hour = new Date().getHours()
@@ -73,15 +52,27 @@ function getKpiCards(role: string, stats: OverviewResponse["stats"]) {
 export function OverviewPage({ user }: { user: AuthUser }) {
   const [data, setData] = useState<OverviewResponse | null>(null)
   const [classes, setClasses] = useState<ClassItem[]>([])
+  const [exams, setExams] = useState<ExamItem[]>([])
+  const [events, setEvents] = useState<EventItem[]>([])
+  const [announcements, setAnnouncements] = useState<AnnouncementItem[]>([])
   const [loading, setLoading] = useState(true)
   const [error, setError] = useState("")
 
   useEffect(() => {
     async function loadDashboard() {
       try {
-        const [overviewRes, classesRes] = await Promise.all([getOverview(), getClasses()])
+        const [overviewRes, classesRes, examsRes, eventsRes, noticesRes] = await Promise.all([
+          getOverview(),
+          getClasses(),
+          getExams(),
+          getEvents(),
+          getAnnouncements(),
+        ])
         setData(overviewRes)
-        setClasses(classesRes.classes)
+        setClasses(classesRes.classes || [])
+        setExams(examsRes.exams || [])
+        setEvents(eventsRes.events || [])
+        setAnnouncements(noticesRes.announcements || [])
       } catch (err) {
         const message = err instanceof Error ? err.message : "Failed to load overview"
         setError(message)
@@ -108,7 +99,6 @@ export function OverviewPage({ user }: { user: AuthUser }) {
 
   const cards = getKpiCards(user.role, stats)
 
-  // Donut chart arc calculations (circle circumference = 2 * pi * 46 ≈ 289)
   const circumference = 289
   const totalCommunity = stats.studentCount + stats.teacherCount + stats.classCount
   const safeTotal = totalCommunity > 0 ? totalCommunity : 1
@@ -304,31 +294,55 @@ export function OverviewPage({ user }: { user: AuthUser }) {
         <article className="panel">
           <div className="panel-head">
             <div>
-              <h2>Weekly Schedule Snapshot</h2>
-              <p>Sample academic timetable blocks</p>
+              <h2>Upcoming Schedule &amp; Notices</h2>
+              <p>Live exams, events, and announcements from database</p>
             </div>
-            <span className="role-chip"><Calendar size={13} /> Term 1</span>
+            <Link to="/campus" className="text-link">Noticeboard →</Link>
           </div>
-          <div className="timetable">
-            <div className="tt-head">
-              <span />
-              <span>Mon</span>
-              <span>Tue</span>
-              <span>Wed</span>
-              <span>Thu</span>
-              <span>Fri</span>
+
+          {exams.length === 0 && events.length === 0 && announcements.length === 0 ? (
+            <div className="empty-state compact">
+              <Calendar size={26} />
+              <strong>No scheduled exams, events, or notices yet</strong>
+              <span>Scheduled exams, campus events, and announcements will appear here automatically.</span>
             </div>
-            {weeklyTimetable.map((row) => (
-              <div key={row.time} className="tt-row">
-                <span className="tt-time mono">{row.time}</span>
-                {row.slots.map((slot, index) => (
-                  <div key={`${row.time}-${index}`} className={`tt-slot ${slot.tone}`}>
-                    {slot.name}
+          ) : (
+            <div className="live-feed-list">
+              {exams.slice(0, 3).map((ex) => (
+                <div key={ex.id} className="live-feed-item">
+                  <div>
+                    <span className="code-tag">{ex.examType} Exam</span>
+                    <strong>{ex.title} · {ex.subject}</strong>
                   </div>
-                ))}
-              </div>
-            ))}
-          </div>
+                  <span className="muted-inline mono">
+                    {new Date(ex.examDate).toLocaleDateString()} · {ex.startTime}
+                  </span>
+                </div>
+              ))}
+              {events.slice(0, 3).map((ev) => (
+                <div key={ev.id} className="live-feed-item">
+                  <div>
+                    <span className="code-tag">Event</span>
+                    <strong>{ev.title}</strong>
+                  </div>
+                  <span className="muted-inline mono">
+                    {new Date(ev.startDate).toLocaleDateString()} · {ev.location || "Campus"}
+                  </span>
+                </div>
+              ))}
+              {announcements.slice(0, 2).map((ann) => (
+                <div key={ann.id} className="live-feed-item">
+                  <div>
+                    <span className="code-tag inline-icon-text"><Megaphone size={11} /> {ann.category}</span>
+                    <strong>{ann.title}</strong>
+                  </div>
+                  <span className="muted-inline">
+                    {new Date(ann.createdAt).toLocaleDateString()}
+                  </span>
+                </div>
+              ))}
+            </div>
+          )}
         </article>
 
         <article className="panel">
