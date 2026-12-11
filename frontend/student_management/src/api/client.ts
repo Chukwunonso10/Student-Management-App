@@ -17,6 +17,7 @@ export type {
   TeacherItem,
 } from "./types"
 
+
 const DEFAULT_API_URL = import.meta.env.DEV
   ? "http://localhost:5000"
   : "https://student-management-backend-orpin.vercel.app"

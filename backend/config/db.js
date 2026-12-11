@@ -10,6 +10,10 @@ const __dirname = path.dirname(__filename)
 let pool = null
 let initialized = false
 
+function isRemoteHost(host) {
+    return Boolean(host && host !== "127.0.0.1" && host !== "localhost")
+}
+
 function getPoolConfig() {
     if (ENV.MYSQL_URL) {
         const parsed = new URL(ENV.MYSQL_URL)
@@ -22,8 +26,12 @@ function getPoolConfig() {
             database: parsed.pathname.replace(/^\//, ""),
             waitForConnections: true,
             connectionLimit: 10,
+            maxIdle: 5,
+            idleTimeout: 30000,
             queueLimit: 0,
             multipleStatements: true,
+            enableKeepAlive: true,
+            keepAliveInitialDelay: 10000,
             ...(sslMode && sslMode !== "DISABLED" && { ssl: { rejectUnauthorized: false } }),
         }
     }
@@ -36,8 +44,13 @@ function getPoolConfig() {
         database: ENV.DB_NAME,
         waitForConnections: true,
         connectionLimit: 10,
+        maxIdle: 5,
+        idleTimeout: 30000,
         queueLimit: 0,
         multipleStatements: true,
+        enableKeepAlive: true,
+        keepAliveInitialDelay: 10000,
+        ...(isRemoteHost(ENV.DB_HOST) && { ssl: { rejectUnauthorized: false } }),
     }
 }
 
@@ -49,8 +62,16 @@ export function getPool() {
 }
 
 export async function query(sql, params = []) {
-    const [rows] = await getPool().execute(sql, params)
-    return rows
+    try {
+        const [rows] = await getPool().execute(sql, params)
+        return rows
+    } catch (error) {
+        if (error.code === "ECONNRESET" || error.code === "PROTOCOL_CONNECTION_LOST" || error.code === "EPIPE") {
+            const [rows] = await getPool().execute(sql, params)
+            return rows
+        }
+        throw error
+    }
 }
 
 export const ConnectDB = async () => {
@@ -59,24 +80,28 @@ export const ConnectDB = async () => {
             return pool
         }
 
-        // Create database automatically if connecting with host/user/password
+        // Create database automatically if allowed
         if (!ENV.MYSQL_URL) {
-            const adminConn = await mysql.createConnection({
-                host: ENV.DB_HOST,
-                port: ENV.DB_PORT,
-                user: ENV.DB_USER,
-                password: ENV.DB_PASSWORD,
-            })
-            await adminConn.query(
-                `CREATE DATABASE IF NOT EXISTS \`${ENV.DB_NAME.replace(/`/g, "")}\` CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci`
-            )
-            await adminConn.end()
+            try {
+                const adminConn = await mysql.createConnection({
+                    host: ENV.DB_HOST,
+                    port: ENV.DB_PORT,
+                    user: ENV.DB_USER,
+                    password: ENV.DB_PASSWORD,
+                    ...(isRemoteHost(ENV.DB_HOST) && { ssl: { rejectUnauthorized: false } }),
+                })
+                await adminConn.query(
+                    `CREATE DATABASE IF NOT EXISTS \`${ENV.DB_NAME.replace(/`/g, "")}\` CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci`
+                )
+                await adminConn.end()
+            } catch {
+                // Hosted providers may restrict CREATE DATABASE if the database already exists
+            }
         }
 
         const activePool = getPool()
         await activePool.query("SELECT 1")
 
-        // Ensure all relational tables exist
         const schemaSql = fs.readFileSync(path.join(__dirname, "schema.sql"), "utf8")
         await activePool.query(schemaSql)
 
