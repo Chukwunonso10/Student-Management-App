@@ -2143,10 +2143,11 @@ body {
     grid-template-columns: 1fr;
   }
   .auth-showcase {
-    padding: 32px 20px;
+    display: none;
   }
   .auth-panel {
-    padding: 16px;
+    min-height: 100vh;
+    padding: 20px 16px;
   }
   .auth-card {
     padding: 24px 20px;
