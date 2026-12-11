@@ -295,7 +295,7 @@ export function OverviewPage({ user }: { user: AuthUser }) {
           <div className="panel-head">
             <div>
               <h2>Upcoming Schedule &amp; Notices</h2>
-              <p>Live exams, events, and announcements from database</p>
+              <p>Upcoming exams, campus events, and recent notices</p>
             </div>
             <Link to="/campus" className="text-link">Noticeboard →</Link>
           </div>

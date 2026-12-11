@@ -5,7 +5,6 @@ import type { AuthUser } from "../api/client"
 
 interface PublicShellProps {
   user: AuthUser | null
-  backendStatus: "checking" | "online" | "offline"
   darkHeader?: boolean
   children: React.ReactNode
 }
@@ -20,7 +19,6 @@ const publicLinks = [
 
 export function PublicShell({
   user,
-  backendStatus,
   darkHeader = false,
   children,
 }: PublicShellProps) {
@@ -51,10 +49,6 @@ export function PublicShell({
           </nav>
 
           <div className="landing-nav-actions">
-            <span className={`api-pill ${backendStatus}`}>
-              <span className="dot" />
-              {backendStatus}
-            </span>
             <Link to={user ? "/dashboard" : "/login"} className="btn btn-primary sm">
               {user ? "Dashboard" : "Portal Login"} <ArrowRight size={14} />
             </Link>
@@ -95,10 +89,10 @@ export function PublicShell({
               <span className="brand-mark">
                 <GraduationCap size={18} />
               </span>
-              <span>SCHOLARIS ACADEMY</span>
+              <span>SCHOLARIS</span>
             </div>
             <p className="footer-copy">
-              Modern student records, academic programs, and examination portal built for clarity.
+              Student records, academic classes, attendance, and exam results portal.
             </p>
           </div>
 

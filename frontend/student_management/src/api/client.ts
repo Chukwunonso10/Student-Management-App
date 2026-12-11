@@ -25,8 +25,6 @@ const DEFAULT_API_URL = import.meta.env.DEV
 const API_URL = (import.meta.env.VITE_API_URL || DEFAULT_API_URL).replace(/\/+$/, "")
 const TOKEN_KEY = "school_portal_token"
 
-// --- Token Helpers ---
-
 export function getStoredToken() {
   return localStorage.getItem(TOKEN_KEY)
 }
@@ -38,8 +36,6 @@ export function setStoredToken(token: string) {
 export function clearStoredToken() {
   localStorage.removeItem(TOKEN_KEY)
 }
-
-// --- Core Fetch Function ---
 
 async function sendRequest(path: string, method = "GET", body?: unknown) {
   const token = getStoredToken()
@@ -72,8 +68,6 @@ async function sendRequest(path: string, method = "GET", body?: unknown) {
 
   return data
 }
-
-// --- API Functions ---
 
 export function getHealth() {
   return sendRequest("/api/health")

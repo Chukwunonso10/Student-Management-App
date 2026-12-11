@@ -4,11 +4,10 @@ import { ArrowLeft, BookOpenCheck, GraduationCap, ShieldCheck } from "lucide-rea
 import { login, setStoredToken, type AuthUser } from "../api/client"
 
 interface LoginPageProps {
-  backendStatus: "checking" | "online" | "offline"
   onSuccess: (user: AuthUser) => void
 }
 
-export function LoginPage({ backendStatus, onSuccess }: LoginPageProps) {
+export function LoginPage({ onSuccess }: LoginPageProps) {
   const [email, setEmail] = useState("")
   const [password, setPassword] = useState("")
   const [errors, setErrors] = useState<{ email?: string; password?: string }>({})
@@ -59,10 +58,10 @@ export function LoginPage({ backendStatus, onSuccess }: LoginPageProps) {
           <span>SCHOLARIS</span>
         </div>
 
-        <h1>One workspace for students, teachers, classes &amp; academic results.</h1>
+        <h1>School records, classes, and results in one workspace.</h1>
         <p className="auth-lead">
-          Manage enrollments, track subject assignments, and publish examination results with
-          role-appropriate access for administrators, teachers, students, and guardians.
+          Manage enrollments, attendance, coursework, and examination grades with tailored access
+          for administrators, teachers, students, and guardians.
         </p>
 
         <div className="auth-features">
@@ -70,14 +69,14 @@ export function LoginPage({ backendStatus, onSuccess }: LoginPageProps) {
             <ShieldCheck size={18} />
             <div>
               <strong>Role-Based Portals</strong>
-              <span>Admin, Teacher, Student, and Guardian views tailored to each user</span>
+              <span>Separate views for Admin, Teacher, Student, and Guardian accounts</span>
             </div>
           </div>
           <div className="auth-feature">
             <BookOpenCheck size={18} />
             <div>
-              <strong>Live Grading &amp; Class Assignment</strong>
-              <span>Instant grade calculation and searchable student records</span>
+              <strong>Attendance &amp; Grading</strong>
+              <span>Daily roll call, assignments, and exam results in one place</span>
             </div>
           </div>
         </div>
@@ -93,10 +92,6 @@ export function LoginPage({ backendStatus, onSuccess }: LoginPageProps) {
               <h2>Sign in to Scholaris</h2>
               <p>Use your Admin, Teacher, Student, or Guardian credentials.</p>
             </div>
-            <span className={`api-pill ${backendStatus}`}>
-              <span className="dot" />
-              {backendStatus}
-            </span>
           </div>
 
           {serverError && <div className="alert error">{serverError}</div>}

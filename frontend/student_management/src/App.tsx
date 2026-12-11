@@ -1,6 +1,6 @@
 import { useEffect, useState } from "react"
 import { Navigate, Route, Routes } from "react-router-dom"
-import { clearStoredToken, getHealth, getMe, getStoredToken, type AuthUser } from "./api/client"
+import { clearStoredToken, getMe, getStoredToken, type AuthUser } from "./api/client"
 import { Layout } from "./components/Layout"
 import { LandingPage } from "./pages/LandingPage"
 import { AboutPage } from "./pages/AboutPage"
@@ -19,19 +19,11 @@ import { CampusPage } from "./pages/CampusPage"
 import { SettingsPage } from "./pages/SettingsPage"
 
 export default function App() {
-  const [backendStatus, setBackendStatus] = useState<"checking" | "online" | "offline">("checking")
   const [user, setUser] = useState<AuthUser | null>(null)
   const [checkingAuth, setCheckingAuth] = useState(() => Boolean(getStoredToken()))
 
   useEffect(() => {
-    async function checkBackendAndUser() {
-      try {
-        await getHealth()
-        setBackendStatus("online")
-      } catch {
-        setBackendStatus("offline")
-      }
-
+    async function checkUser() {
       const token = getStoredToken()
       if (!token) return
 
@@ -45,7 +37,7 @@ export default function App() {
       }
     }
 
-    checkBackendAndUser()
+    checkUser()
   }, [])
 
   function handleLogout() {
@@ -56,7 +48,7 @@ export default function App() {
   if (checkingAuth) {
     return (
       <div className="splash-screen">
-        <p>Loading Scholaris Portal...</p>
+        <p>Loading portal...</p>
       </div>
     )
   }
@@ -69,7 +61,7 @@ export default function App() {
       return <Navigate to="/dashboard" replace />
     }
     return (
-      <Layout user={user} backendStatus={backendStatus} onLogout={handleLogout}>
+      <Layout user={user} onLogout={handleLogout}>
         {page}
       </Layout>
     )
@@ -78,22 +70,16 @@ export default function App() {
   return (
     <Routes>
       {/* Public Website Pages */}
-      <Route path="/" element={<LandingPage user={user} backendStatus={backendStatus} />} />
-      <Route path="/about" element={<AboutPage user={user} backendStatus={backendStatus} />} />
-      <Route path="/programs" element={<ProgramsPage user={user} backendStatus={backendStatus} />} />
-      <Route path="/activities" element={<ActivitiesPage user={user} backendStatus={backendStatus} />} />
-      <Route path="/contact" element={<ContactPage user={user} backendStatus={backendStatus} />} />
+      <Route path="/" element={<LandingPage user={user} />} />
+      <Route path="/about" element={<AboutPage user={user} />} />
+      <Route path="/programs" element={<ProgramsPage user={user} />} />
+      <Route path="/activities" element={<ActivitiesPage user={user} />} />
+      <Route path="/contact" element={<ContactPage user={user} />} />
 
       {/* Login */}
       <Route
         path="/login"
-        element={
-          user ? (
-            <Navigate to="/dashboard" replace />
-          ) : (
-            <LoginPage backendStatus={backendStatus} onSuccess={setUser} />
-          )
-        }
+        element={user ? <Navigate to="/dashboard" replace /> : <LoginPage onSuccess={setUser} />}
       />
 
       {/* Protected Portal Pages */}

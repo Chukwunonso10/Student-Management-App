@@ -6,10 +6,9 @@ import { PublicShell } from "../components/PublicShell"
 
 interface PageProps {
   user: AuthUser | null
-  backendStatus: "checking" | "online" | "offline"
 }
 
-export function ProgramsPage({ user, backendStatus }: PageProps) {
+export function ProgramsPage({ user }: PageProps) {
   const [data, setData] = useState<PublicOverviewResponse | null>(null)
   const [loading, setLoading] = useState(true)
 
@@ -32,28 +31,27 @@ export function ProgramsPage({ user, backendStatus }: PageProps) {
   const classes = data?.classes || []
 
   return (
-    <PublicShell user={user} backendStatus={backendStatus} darkHeader>
+    <PublicShell user={user} darkHeader>
       <section className="page-banner-hero">
         <div className="page-banner-inner">
           <span className="hero-eyebrow">
             <BookOpen size={14} /> Academic Programs
           </span>
-          <h1>Live courses and class cohorts from our school catalog.</h1>
+          <h1>Active courses and classes across the school.</h1>
           <p>
-            Every active class and course created in the Scholaris database appears here
-            automatically.
+            Browse available courses and grade cohorts published by school administration.
           </p>
         </div>
       </section>
 
       <section className="landing-section">
         {loading ? (
-          <div className="panel">Loading catalog from database...</div>
+          <div className="panel">Loading programs...</div>
         ) : courses.length === 0 && classes.length === 0 ? (
           <div className="panel empty-state">
             <BookMarked size={28} />
             <strong>No courses or classes published yet</strong>
-            <span>Sign in as an Administrator to add classes, courses, and subjects to the database.</span>
+            <span>Courses and classes added by an administrator will appear here.</span>
           </div>
         ) : (
           <div className="landing-cards">
@@ -61,7 +59,7 @@ export function ProgramsPage({ user, backendStatus }: PageProps) {
               <article key={course.id} className="landing-card program-card">
                 <span className="code-tag mono">{course.courseCode} · {course.courseType}</span>
                 <h3>{course.courseName}</h3>
-                <p>Active curriculum course tracked inside the Scholaris academic workspace.</p>
+                <p>Active curriculum course offered during the current academic term.</p>
               </article>
             ))}
 
@@ -70,8 +68,8 @@ export function ProgramsPage({ user, backendStatus }: PageProps) {
                 <span className="code-tag mono">{cls.classCode} · {cls.academicYear}</span>
                 <h3>{cls.className}</h3>
                 <p>
-                  {cls.grade !== null ? `Grade ${cls.grade} cohort` : "Active school class"} managed
-                  with assigned teachers and subjects.
+                  {cls.grade !== null ? `Grade ${cls.grade} cohort` : "Active school class"} with
+                  assigned teachers and subjects.
                 </p>
               </article>
             ))}
@@ -80,19 +78,19 @@ export function ProgramsPage({ user, backendStatus }: PageProps) {
 
         <div className="panel cta-strip">
           <div>
-            <h3>Manage Classes &amp; Courses Live</h3>
+            <h3>View Classes &amp; Subjects</h3>
             <p>Sign in to view your class, subject assignments, and student rosters.</p>
           </div>
           <Link to={user ? "/academics" : "/login"} className="btn btn-primary">
-            {user ? "Open Classes & Courses" : "Sign In to Portal"} <ArrowRight size={15} />
+            {user ? "Open Classes & Subjects" : "Sign In to Portal"} <ArrowRight size={15} />
           </Link>
         </div>
       </section>
 
       <section className="landing-campuses">
         <div className="landing-section-head light">
-          <span className="section-tag dark">PORTAL METRICS</span>
-          <h2>Live Academic Totals</h2>
+          <span className="section-tag dark">OVERVIEW</span>
+          <h2>Academic Summary</h2>
         </div>
         <div className="campus-grid">
           <div className="campus-col">

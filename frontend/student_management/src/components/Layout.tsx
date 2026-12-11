@@ -19,7 +19,6 @@ import type { AuthUser } from "../api/client"
 
 interface LayoutProps {
   user: AuthUser
-  backendStatus: "checking" | "online" | "offline"
   onLogout: () => void
   children: React.ReactNode
 }
@@ -33,16 +32,16 @@ const pageMeta: Record<string, { title: string; subtitle: string }> = {
   "/attendance": { title: "Attendance", subtitle: "Daily roll call and attendance tracking" },
   "/results": { title: "Exams & Results", subtitle: "Examination timetables, scores, and transcripts" },
   "/campus": { title: "Campus Noticeboard", subtitle: "School announcements and upcoming events" },
-  "/settings": { title: "Profile Settings", subtitle: "Manage your administrator profile and avatar" },
+  "/settings": { title: "Profile Settings", subtitle: "Manage your administrator profile and photo" },
 }
 
-export function Layout({ user, backendStatus, onLogout, children }: LayoutProps) {
+export function Layout({ user, onLogout, children }: LayoutProps) {
   const [drawerOpen, setDrawerOpen] = useState(false)
   const location = useLocation()
 
   const currentMeta = pageMeta[location.pathname] || {
     title: "School Portal",
-    subtitle: "Scholaris Academic Workspace",
+    subtitle: "Academic Management Portal",
   }
 
   const today = new Intl.DateTimeFormat("en-US", {
@@ -59,7 +58,7 @@ export function Layout({ user, backendStatus, onLogout, children }: LayoutProps)
     { to: "/academics", label: user.role === "Student" ? "My Class" : "Classes & Courses", icon: BookOpen, roles: ["Admin", "Teacher", "Student"] },
     { to: "/assignments", label: "Assignments", icon: ClipboardList, roles: ["Admin", "Teacher", "Student"] },
     { to: "/attendance", label: "Attendance", icon: CalendarCheck, roles: ["Admin", "Teacher", "Student", "Guardian"] },
-    { to: "/results", label: user.role === "Student" ? "Exams & Results" : "Exams & Results", icon: Award, roles: ["Admin", "Teacher", "Student", "Guardian"] },
+    { to: "/results", label: "Exams & Results", icon: Award, roles: ["Admin", "Teacher", "Student", "Guardian"] },
     { to: "/campus", label: "Notices & Events", icon: Megaphone, roles: ["Admin", "Teacher", "Student", "Guardian"] },
     { to: "/settings", label: "Profile Settings", icon: Settings, roles: ["Admin"] },
   ].filter((item) => item.roles.includes(user.role))
@@ -149,10 +148,6 @@ export function Layout({ user, backendStatus, onLogout, children }: LayoutProps)
           </div>
 
           <div className="topbar-right">
-            <span className={`api-pill ${backendStatus}`}>
-              <span className="dot" />
-              API {backendStatus}
-            </span>
             <div className="role-chip">{user.role}</div>
           </div>
         </header>

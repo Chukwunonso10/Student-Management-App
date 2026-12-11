@@ -1,16 +1,15 @@
 import { useEffect, useState } from "react"
-import { Calendar, MapPin, Megaphone, Sparkles } from "lucide-react"
+import { Calendar, MapPin, Megaphone } from "lucide-react"
 import { getPublicOverview, type AnnouncementItem, type AuthUser, type EventItem } from "../api/client"
 import { PublicShell } from "../components/PublicShell"
 
 interface PageProps {
   user: AuthUser | null
-  backendStatus: "checking" | "online" | "offline"
 }
 
 type Category = "All" | "Events" | "Announcements"
 
-export function ActivitiesPage({ user, backendStatus }: PageProps) {
+export function ActivitiesPage({ user }: PageProps) {
   const [selected, setSelected] = useState<Category>("All")
   const [events, setEvents] = useState<EventItem[]>([])
   const [announcements, setAnnouncements] = useState<AnnouncementItem[]>([])
@@ -38,16 +37,16 @@ export function ActivitiesPage({ user, backendStatus }: PageProps) {
   const visibleCount = (showEvents ? events.length : 0) + (showNotices ? announcements.length : 0)
 
   return (
-    <PublicShell user={user} backendStatus={backendStatus} darkHeader>
+    <PublicShell user={user} darkHeader>
       <section className="page-banner-hero">
         <div className="page-banner-inner">
           <span className="hero-eyebrow">
-            <Sparkles size={14} /> Campus Life &amp; Activities
+            <Calendar size={14} /> Campus Life &amp; Activities
           </span>
-          <h1>Live school events and public announcements from our database.</h1>
+          <h1>School events and public announcements.</h1>
           <p>
-            Every event and public notice posted by administrators or teachers in the portal appears
-            here automatically.
+            Stay updated on upcoming assemblies, academic events, and campus notices posted by school
+            staff.
           </p>
         </div>
       </section>
@@ -72,12 +71,12 @@ export function ActivitiesPage({ user, backendStatus }: PageProps) {
         </div>
 
         {loading ? (
-          <div className="panel">Loading events and notices from database...</div>
+          <div className="panel">Loading campus updates...</div>
         ) : visibleCount === 0 ? (
           <div className="panel empty-state">
             <Calendar size={28} />
             <strong>No events or announcements published yet</strong>
-            <span>Events and notices created inside the portal will show here live.</span>
+            <span>Events and notices created inside the portal will show here.</span>
           </div>
         ) : (
           <div className="landing-cards">

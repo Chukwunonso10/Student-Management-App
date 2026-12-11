@@ -43,7 +43,7 @@ export function SettingsPage({ user, onUserUpdated }: SettingsPageProps) {
       <div className="section-header">
         <div>
           <h1>Admin Profile Settings</h1>
-          <p>Update your display name and profile avatar stored in Cloudinary.</p>
+          <p>Update your display name and profile photo.</p>
         </div>
       </div>
 

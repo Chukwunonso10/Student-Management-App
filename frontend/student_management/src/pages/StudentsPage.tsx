@@ -342,7 +342,7 @@ export function StudentsPage({ user }: { user: AuthUser }) {
       <Modal
         open={addOpen}
         title="Enroll Student"
-        subtitle="A guided enrollment flow for a polished new student record."
+        subtitle="Enter student details and optionally assign a class."
         onClose={() => setAddOpen(false)}
       >
         <div className="stepper">

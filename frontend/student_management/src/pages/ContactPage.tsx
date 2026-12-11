@@ -5,10 +5,9 @@ import { PublicShell } from "../components/PublicShell"
 
 interface PageProps {
   user: AuthUser | null
-  backendStatus: "checking" | "online" | "offline"
 }
 
-export function ContactPage({ user, backendStatus }: PageProps) {
+export function ContactPage({ user }: PageProps) {
   const [addresses, setAddresses] = useState<{ id: string; street: string; location: string }[]>([])
   const [form, setForm] = useState({ name: "", email: "", subject: "Admissions Inquiry", message: "" })
   const [error, setError] = useState("")
@@ -45,7 +44,7 @@ export function ContactPage({ user, backendStatus }: PageProps) {
         subject: form.subject,
         message: form.message.trim(),
       })
-      setSuccessMsg(res.message || "Your inquiry has been saved.")
+      setSuccessMsg(res.message || "Thank you. Your inquiry has been received.")
       setForm({ name: "", email: "", subject: "Admissions Inquiry", message: "" })
     } catch (err) {
       setError(err instanceof Error ? err.message : "Could not submit message")
@@ -55,15 +54,15 @@ export function ContactPage({ user, backendStatus }: PageProps) {
   }
 
   return (
-    <PublicShell user={user} backendStatus={backendStatus} darkHeader>
+    <PublicShell user={user} darkHeader>
       <section className="page-banner-hero">
         <div className="page-banner-inner">
           <span className="hero-eyebrow">
-            <Mail size={14} /> Contact Scholaris
+            <Mail size={14} /> Contact Us
           </span>
           <h1>Questions about admissions, academics, or portal access?</h1>
           <p>
-            Send us an inquiry below and it will be recorded directly in our database.
+            Send a message to our school office using the form below.
           </p>
         </div>
       </section>
@@ -77,7 +76,7 @@ export function ContactPage({ user, backendStatus }: PageProps) {
                   <MapPin size={20} />
                 </div>
                 <h3>Campus Locations</h3>
-                <p>No campus addresses have been added to the database yet.</p>
+                <p>Campus address details have not been added yet.</p>
               </div>
             ) : (
               addresses.map((addr) => (
@@ -95,7 +94,7 @@ export function ContactPage({ user, backendStatus }: PageProps) {
           <form onSubmit={handleSubmit} className="panel modal-form contact-form" noValidate>
             <div>
               <h2>Send us a message</h2>
-              <p className="muted-sub">Messages are saved directly in our inquiry database.</p>
+              <p className="muted-sub">Send a message directly to the school office.</p>
             </div>
 
             {error && <div className="alert error">{error}</div>}

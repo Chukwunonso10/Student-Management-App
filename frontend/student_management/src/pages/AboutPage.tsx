@@ -6,31 +6,30 @@ import { PublicShell } from "../components/PublicShell"
 
 interface PageProps {
   user: AuthUser | null
-  backendStatus: "checking" | "online" | "offline"
 }
 
 const values = [
   {
     icon: Lightbulb,
     tone: "blue",
-    title: "Curiosity & Rigor",
-    desc: "We pair foundational literacy and STEM mastery with inquiry-led projects in every grade.",
+    title: "Structured Learning",
+    desc: "Core literacy and STEM subjects paired with regular assignments across every grade.",
   },
   {
     icon: HeartHandshake,
     tone: "amber",
-    title: "Inclusive Community",
-    desc: "Every learner receives structured mentorship from teachers and transparent progress tracking.",
+    title: "Student Support",
+    desc: "Teachers and guardians stay informed on attendance, coursework, and academic progress.",
   },
   {
     icon: ShieldCheck,
     tone: "emerald",
-    title: "Accountable Progress",
-    desc: "Continuous assessments and clear examination records keep students, guardians, and staff aligned.",
+    title: "Clear Progress",
+    desc: "Consistent exam schedules and term-by-term grading keep everyone aligned.",
   },
 ]
 
-export function AboutPage({ user, backendStatus }: PageProps) {
+export function AboutPage({ user }: PageProps) {
   const [summary, setSummary] = useState<PublicOverviewResponse | null>(null)
 
   useEffect(() => {
@@ -56,23 +55,23 @@ export function AboutPage({ user, backendStatus }: PageProps) {
   }
 
   const milestones = [
-    { metric: `${stats.classCount}`, label: "Active Classes in Database" },
-    { metric: `${stats.teacherCount}`, label: "Registered Teachers" },
-    { metric: `${stats.studentCount}`, label: "Enrolled Students" },
-    { metric: `${stats.courseCount}`, label: "Active Courses" },
+    { metric: `${stats.classCount}`, label: "Active Classes" },
+    { metric: `${stats.teacherCount}`, label: "Teachers" },
+    { metric: `${stats.studentCount}`, label: "Students" },
+    { metric: `${stats.courseCount}`, label: "Courses" },
   ]
 
   return (
-    <PublicShell user={user} backendStatus={backendStatus} darkHeader>
+    <PublicShell user={user} darkHeader>
       <section className="page-banner-hero">
         <div className="page-banner-inner">
           <span className="hero-eyebrow">
-            <Compass size={14} /> About Scholaris Academy
+            <Compass size={14} /> About Our School
           </span>
-          <h1>Shaping confident scholars through clarity, mentorship &amp; modern tools.</h1>
+          <h1>Connected records for teachers, students, and families.</h1>
           <p>
-            Scholaris Academy combines high academic standards with a unified digital school
-            portal—connecting administrators, teachers, guardians, and students in real time.
+            Scholaris brings class management, attendance tracking, and exam reporting together so
+            administrators, teachers, guardians, and students stay up to date.
           </p>
         </div>
       </section>
@@ -90,11 +89,11 @@ export function AboutPage({ user, backendStatus }: PageProps) {
         <div className="about-split">
           <div className="panel about-story">
             <span className="section-tag">OUR MISSION</span>
-            <h2>Built for modern teaching and transparent student growth</h2>
+            <h2>Simple tools for daily teaching and student records</h2>
             <p>
-              Our educators focus on personalized instruction rather than paperwork. By centralizing
-              class rosters, subject assignments, attendance, and examination grading inside Scholaris,
-              staff and families stay aligned on live database records.
+              By centralizing class rosters, subject assignments, attendance, and examination
+              grades, teachers spend less time on paperwork and families can follow student progress
+              throughout the term.
             </p>
             <div className="hero-actions">
               <Link to="/programs" className="btn btn-primary">
@@ -110,15 +109,15 @@ export function AboutPage({ user, backendStatus }: PageProps) {
             <div className="about-highlight">
               <Award size={22} />
               <div>
-                <strong>Academic Excellence Framework</strong>
-                <span>Standardized A–F grading and term-by-term performance tracking.</span>
+                <strong>Term Grading System</strong>
+                <span>Standardized A–F grading and term-by-term result tracking.</span>
               </div>
             </div>
             <div className="about-highlight">
               <Users size={22} />
               <div>
                 <strong>Connected Classrooms</strong>
-                <span>Students, teachers, guardians, and courses linked cleanly in MongoDB.</span>
+                <span>Students, teachers, guardians, and courses organized by class.</span>
               </div>
             </div>
           </div>
@@ -128,7 +127,7 @@ export function AboutPage({ user, backendStatus }: PageProps) {
       <section className="landing-section tight-top">
         <div className="landing-section-head">
           <span className="section-tag">CORE VALUES</span>
-          <h2>Principles that guide our campus</h2>
+          <h2>Principles that guide our school</h2>
         </div>
         <div className="landing-cards">
           {values.map((v) => {

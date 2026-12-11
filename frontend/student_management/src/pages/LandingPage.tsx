@@ -7,7 +7,6 @@ import {
   Building2,
   GraduationCap,
   ShieldCheck,
-  Sparkles,
   Users,
 } from "lucide-react"
 import { getPublicOverview, type AuthUser, type PublicOverviewResponse } from "../api/client"
@@ -15,10 +14,9 @@ import { PublicShell } from "../components/PublicShell"
 
 interface LandingPageProps {
   user: AuthUser | null
-  backendStatus: "checking" | "online" | "offline"
 }
 
-export function LandingPage({ user, backendStatus }: LandingPageProps) {
+export function LandingPage({ user }: LandingPageProps) {
   const [summary, setSummary] = useState<PublicOverviewResponse | null>(null)
 
   useEffect(() => {
@@ -44,19 +42,19 @@ export function LandingPage({ user, backendStatus }: LandingPageProps) {
   }
 
   return (
-    <PublicShell user={user} backendStatus={backendStatus} darkHeader>
+    <PublicShell user={user} darkHeader>
       <div className="landing-hero-wrap home-hero-pad">
         <section className="landing-hero">
           <div className="landing-hero-copy">
             <span className="hero-eyebrow">
-              <Sparkles size={14} /> Modern Academic Management
+              <GraduationCap size={14} /> School Academic Portal
             </span>
             <h1>
-              Building Brighter Futures Through <span>Connected</span> Learning.
+              Manage classes, attendance, and <span>grades</span> in one place.
             </h1>
             <p>
-              Scholaris brings together student records, class enrollments, teaching staff,
-              guardians, and examination analytics in one streamlined portal.
+              Keep student records, class rosters, coursework, and examination results organized for
+              administrators, teachers, students, and guardians.
             </p>
             <div className="hero-actions">
               <Link to={user ? "/dashboard" : "/login"} className="btn btn-gold">
@@ -86,23 +84,23 @@ export function LandingPage({ user, backendStatus }: LandingPageProps) {
           <div className="landing-bento">
             <div className="bento-tile amber">
               <Award size={26} />
-              <h3>Exam Analytics</h3>
-              <p>Automated A–F grading and instant pass-rate insights across subjects.</p>
+              <h3>Exam Results</h3>
+              <p>Automatic A–F grading and class pass-rate summaries across subjects.</p>
             </div>
             <div className="bento-tile glass">
               <Users size={26} />
-              <h3>Unified Directory</h3>
-              <p>Manage students, guardians, and teachers with live MongoDB search.</p>
+              <h3>School Directory</h3>
+              <p>Search students, guardians, and teachers across classes in seconds.</p>
             </div>
             <div className="bento-tile cobalt">
               <BookOpen size={26} />
               <h3>Classes &amp; Courses</h3>
-              <p>{stats.courseCount} active courses and {stats.subjectCount} subjects in catalog.</p>
+              <p>{stats.courseCount} active courses and {stats.subjectCount} subjects available.</p>
             </div>
             <div className="bento-tile cream">
               <ShieldCheck size={26} />
-              <h3>Role Security</h3>
-              <p>JWT-protected portals for Admin, Teacher, Student, and Guardian accounts.</p>
+              <h3>Role Access</h3>
+              <p>Dedicated portals for Admin, Teacher, Student, and Guardian accounts.</p>
             </div>
           </div>
         </section>
@@ -110,38 +108,38 @@ export function LandingPage({ user, backendStatus }: LandingPageProps) {
 
       <section id="features" className="landing-section">
         <div className="landing-section-head">
-          <span className="section-tag">PORTAL CAPABILITIES</span>
-          <h2>Everything needed to run a modern school</h2>
+          <span className="section-tag">PORTAL FEATURES</span>
+          <h2>Tools for daily school administration</h2>
         </div>
         <div className="landing-cards">
           <article className="landing-card">
             <div className="landing-card-icon blue">
               <GraduationCap size={20} />
             </div>
-            <h3>Student &amp; Guardian Portal</h3>
-            <p>Guided student onboarding, class assignment, guardian ward linking, and daily attendance.</p>
+            <h3>Student &amp; Guardian Records</h3>
+            <p>Register students, assign classes, link guardians to their wards, and track attendance.</p>
           </article>
           <article className="landing-card">
             <div className="landing-card-icon amber">
               <BookOpen size={20} />
             </div>
             <h3>Classes, Courses &amp; Tasks</h3>
-            <p>Organize academic classes, courses, assignments, and exams directly from the portal.</p>
+            <p>Organize class schedules, courses, assignments, and exams from one workspace.</p>
           </article>
           <article className="landing-card">
             <div className="landing-card-icon emerald">
               <Award size={20} />
             </div>
-            <h3>Scoped Examination Access</h3>
-            <p>Students see only their own class, subjects, and published results after sign-in.</p>
+            <h3>Scoped Student Access</h3>
+            <p>Students view only their assigned class, subjects, coursework, and published scores.</p>
           </article>
         </div>
       </section>
 
       <section id="campuses" className="landing-campuses">
         <div className="landing-section-head light">
-          <span className="section-tag dark">LIVE ACADEMIC CATALOG</span>
-          <h2>Active Classes &amp; Courses</h2>
+          <span className="section-tag dark">ACADEMICS</span>
+          <h2>Current Classes &amp; Courses</h2>
         </div>
 
         {!summary || (summary.classes.length === 0 && summary.courses.length === 0) ? (
@@ -150,11 +148,11 @@ export function LandingPage({ user, backendStatus }: LandingPageProps) {
               <div className="campus-head">
                 <Building2 size={18} />
                 <div>
-                  <strong>No classes or courses created yet</strong>
-                  <span>Sign in as Admin to create classes and courses</span>
+                  <strong>No classes or courses added yet</strong>
+                  <span>Staff can add classes and courses inside the portal</span>
                 </div>
               </div>
-              <div className="campus-item">Classes and courses added in the portal appear here live.</div>
+              <div className="campus-item">Classes and courses added by school staff will appear here.</div>
             </div>
           </div>
         ) : (
@@ -169,7 +167,7 @@ export function LandingPage({ user, backendStatus }: LandingPageProps) {
                   </div>
                 </div>
                 <div className="campus-item">
-                  {cls.grade !== null ? `Grade ${cls.grade}` : "Active School Cohort"}
+                  {cls.grade !== null ? `Grade ${cls.grade}` : "Active School Class"}
                 </div>
               </div>
             ))}
