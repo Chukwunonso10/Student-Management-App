@@ -28,24 +28,13 @@ const app = express()
 app.use(express.json())
 app.use(express.urlencoded({ extended: true }))
 
-const allowedOrigins = [
-    ENV.FRONTEND_URL?.replace(/\/+$/, ""),
-    "http://localhost:5173",
-    "http://127.0.0.1:5173",
-    "http://localhost:5174",
-].filter(Boolean)
+
 
 app.use(cors({
-    origin: (origin, callback) => {
-        if (!origin) return callback(null, true)
-        const normalized = origin.replace(/\/+$/, "")
-        if (allowedOrigins.includes(normalized) || normalized.endsWith(".vercel.app")) {
-            return callback(null, true)
-        }
-        return callback(new Error("Not allowed by CORS"))
-    },
+    origin: "https://student-management-app-five-tau.vercel.app",
     credentials: true
 }))
+   
 
 app.use("/api/auth", authRoutes)
 app.use("/api/admin", adminRoute)
